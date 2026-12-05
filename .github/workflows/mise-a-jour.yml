@@ -1,0 +1,52 @@
+# Rift+ — phase 4 : import des cartes et des prix dans Supabase
+# Lancement manuel : onglet Actions > Mise à jour des données > Run workflow
+#   mode « essai »  : aucune écriture en base, rapport dans rapports/essai-import.md
+#   mode « import » : écrit dans Supabase (secrets SUPABASE_URL et SUPABASE_SECRET_KEY)
+name: Mise à jour des données
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "essai (sans écriture) ou import"
+        required: true
+        default: essai
+        type: choice
+        options: [essai, import]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mise-a-jour
+  cancel-in-progress: false
+
+jobs:
+  mise-a-jour:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Essai (sans écriture en base)
+        if: inputs.mode == 'essai'
+        run: python scripts/import_donnees.py --essai
+
+      - name: Import dans Supabase
+        if: inputs.mode != 'essai'
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python scripts/import_donnees.py
+
+      - name: Enregistrement du rapport d'essai
+        if: inputs.mode == 'essai'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add rapports/essai-import.md
+          git commit -m "Phase 4 : rapport d'essai d'import" || echo "Rapport inchangé"
+          git push
