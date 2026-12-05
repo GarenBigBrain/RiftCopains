@@ -296,6 +296,11 @@ def main():
     orig = collections.Counter(k["origine"] for k in cartes.values())
     log(f"Sets : {len(sets)} ; cartes : {len(cartes)} ({orig['riot']} Riot, {orig['rifthunt']} RiftHunt) ; "
         f"lignes de prix du {jour} : {len(prix)}")
+    # Contrôle : une promo RiftHunt qui serait en fait une carte Riot sous un autre identifiant
+    riot_cles = {(k["set_code"], k["name_en"].lower(), k["variant"]) for k in cartes.values() if k["origine"] == "riot"}
+    suspects = [k["id"] for k in cartes.values() if k["origine"] == "rifthunt"
+                and (k["set_code"], k["name_en"].lower(), k["variant"]) in riot_cles]
+    log(f"Doublons possibles Riot / RiftHunt (même set, nom et variante) : {len(suspects)} {', '.join(suspects[:15])}")
 
     if essai:
         rapport_essai(riot, total, sets, cartes, prix, ecarts, doublons, rh)
