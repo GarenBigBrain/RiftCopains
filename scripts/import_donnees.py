@@ -113,6 +113,14 @@ def variante_riot(c):
         return "overnumbered"
     return "normale"
 
+def variante_rh(c, nid):
+    """Variante RiftHunt ; si elle est absente ou « base », règle de l'identifiant
+    (ex. runes 'ogn-007b-298', seconde illustration alternative : variante null chez RiftHunt)."""
+    v = VARIANTES_RH.get(c.get("variant"), "normale")
+    if v == "normale":
+        v = variante_riot({"id": nid, "collectorNumber": c.get("num")})
+    return v
+
 def image_rh(c):
     for k in ("imgUrl", "img", "images"):
         v = c.get(k)
@@ -219,7 +227,7 @@ def construire(riot, rh, cm_prix, rh_prix, jour):
             "text_en": texte if isinstance(texte, str) else None,
             "image_url": image_rh(c),
             "tags": [str(t) for t in liste(c.get("tags"))],
-            "variant": VARIANTES_RH.get(c.get("variant"), "normale"),
+            "variant": variante_rh(c, nid),
             "cardmarket_id": entier(c.get("cardmarketId")),
             "origine": "rifthunt",
             "source": {"rifthunt": c},
@@ -297,10 +305,11 @@ def main():
     log(f"Sets : {len(sets)} ; cartes : {len(cartes)} ({orig['riot']} Riot, {orig['rifthunt']} RiftHunt) ; "
         f"lignes de prix du {jour} : {len(prix)}")
     # Contrôle : une promo RiftHunt qui serait en fait une carte Riot sous un autre identifiant
-    riot_cles = {(k["set_code"], k["name_en"].lower(), k["variant"]) for k in cartes.values() if k["origine"] == "riot"}
-    suspects = [k["id"] for k in cartes.values() if k["origine"] == "rifthunt"
-                and (k["set_code"], k["name_en"].lower(), k["variant"]) in riot_cles]
-    log(f"Doublons possibles Riot / RiftHunt (même set, nom et variante) : {len(suspects)} {', '.join(suspects[:15])}")
+    # (même produit Cardmarket = même impression)
+    cm_riot = collections.Counter(k["cardmarket_id"] for k in cartes.values() if k["cardmarket_id"])
+    suspects = [f"{k['id']} ({k['cardmarket_id']})" for k in cartes.values()
+                if k["cardmarket_id"] and cm_riot[k["cardmarket_id"]] > 1]
+    log(f"Doublons (même produit Cardmarket sur plusieurs cartes) : {len(suspects)} {', '.join(suspects[:15])}")
 
     if essai:
         rapport_essai(riot, total, sets, cartes, prix, ecarts, doublons, rh)
