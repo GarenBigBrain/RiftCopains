@@ -178,7 +178,7 @@ def main():
                 decks.append({"tournament_id": tid, "standing": i, "player": s.get("name"), "player_id": s.get("id"),
                               "wins": s.get("wins"), "draws": s.get("draws"), "losses": s.get("losses"),
                               "win_rate": s.get("winRate"), "legend_name": s.get("leader"), "legend_id": legende,
-                              "decklist": {k: v for k, v in obj.items() if k != "metadata"} if obj else None,
+                              # decklist brute non gardée : la liste rapprochée (cards) suffit et allège la base
                               "cards": liste, "unmatched": manquees})
             debut = datetime.fromtimestamp(t["startDate"], timezone.utc).date().isoformat() if t.get("startDate") else None
             tournois.append({"id": tid, "name": t.get("tournamentName") or tid, "format": t.get("format") or fmt,

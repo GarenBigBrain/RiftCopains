@@ -729,5 +729,5 @@
     reset() { V.loaded = false; V.decks = []; V.deck = null; CHAMP_TAGS = null; $('#dkBody').innerHTML = ''; },
   };
   // Outils exposés pour les contrôles (console)
-  window.RIFT.decks = { V, legality, parseText, exportText, fullName, legendTag, compat };
+  window.RIFT.decks = { V, legality, parseText, exportText, fullName, legendTag, compat, value, entries, createDeck, STATUS, FORMATS, ZNOM };
 })();
