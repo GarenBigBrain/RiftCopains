@@ -1,0 +1,244 @@
+/* =====================================================================
+   Rift+ — Fichier de styles de référence (tokens)
+   Relevé le 2026-12-03 dans le prototype validé « Rift-plus-V8.html »
+   (dernier fichier, confirmé par Bastien le 2026-12-03).
+
+   Règle : valeurs recopiées à l'identique, aucune valeur inventée.
+   Quand le prototype redéfinit une valeur (couches V1 à V8), seule la
+   valeur finale effectivement appliquée est retenue ; la ligne d'origine
+   du prototype est indiquée entre crochets [Lnn].
+   Seules différences avec le prototype : les corrections validées par
+   Bastien le 2026-12-03, regroupées en fin de fichier.
+   ===================================================================== */
+
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap");
+
+/* ---------- Thème sombre (défaut) ---------- */
+:root {
+  color-scheme: dark;
+  --font: Inter, system-ui, sans-serif;
+
+  /* Couleurs [L2, surchargées L10] */
+  --text: #faf6f8;
+  --muted: #f0dfe8;                     /* L10 (L2 : #d0c3cc) */
+  --accent: #ffb1d1;
+  --onaccent: #40152c;
+  --line: rgba(255,255,255,.26);        /* L10 */
+  --field: rgba(255,255,255,.07);
+  --hover: rgba(255,255,255,.13);
+  --placeholder: #332d35;
+  --body-bg: #34232f;                   /* L4, sous l'image de fond */
+
+  /* Surfaces verre [L10] */
+  --panel: rgba(24,16,27,.49);
+  --glass: rgba(37,20,35,.23);
+  --nav: rgba(39,20,34,.18);
+  --widget: rgba(28,14,30,.57);         /* L34 */
+  --veil: rgba(20,12,22,.55);
+  --spec: rgba(255,255,255,.48);
+  --glass-edge: rgba(255,255,255,.34);
+  --shadow: 0 12px 40px #19091440;
+
+  /* Badges posés sur une illustration [L4] */
+  --badge-bg: #241b2bd9;
+  --badge-line: #ffffff36;
+  --badge-text: #fff;
+
+  /* Couleurs de domaines — sombre [L82] (noms provisoires) */
+  --dom-rouge: #f17d82;
+  --dom-vert: #81d4a0;
+  --dom-bleu: #8ebcfb;
+  --dom-orange: #f4ac77;
+  --dom-violet: #c6a5ff;
+  --dom-jaune: #eed787;
+
+  /* Tons des tableaux Meta [L65] */
+  --good: #31855d39;
+  --bad: #c64e5f38;
+}
+
+/* ---------- Thème clair [L3, surchargées L11] ---------- */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --text: #261d25;
+  --muted: #4b3b46;                     /* L11 (L3 : #5e4d59) */
+  --accent: #a51652;
+  --onaccent: #fff;
+  --line: rgba(70,31,53,.17);
+  --field: rgba(68,30,52,.055);
+  --hover: rgba(95,40,70,.10);
+  --placeholder: #ddd6dc;
+
+  --panel: rgba(255,249,252,.54);
+  --glass: rgba(255,246,251,.30);
+  --nav: rgba(255,244,249,.24);
+  --widget: rgba(255,247,252,.72);      /* L35 */
+  --veil: rgba(255,241,247,.47);
+  --spec: rgba(255,255,255,.9);
+  --glass-edge: rgba(255,255,255,.72);
+  --shadow: 0 12px 40px #65284219;
+
+  /* Couleurs de domaines — clair [L82] */
+  --dom-rouge: #b42338;
+  --dom-vert: #28734b;
+  --dom-bleu: #275c9e;
+  --dom-orange: #a84b15;
+  --dom-violet: #7443aa;
+  --dom-jaune: #856000;
+}
+
+/* ---------- Voiles de l'arrière-plan [L46, L48] ---------- */
+:root {
+  --home-veil: linear-gradient(180deg, rgba(24,7,23,.32), transparent 30%, transparent 45%, rgba(24,7,23,.52) 100%);
+}
+:root[data-theme="light"] {
+  --home-veil: linear-gradient(180deg, rgba(255,235,244,.28), transparent 34%, transparent 45%, rgba(255,235,244,.24) 100%);
+}
+
+/* ---------- Recettes Liquid Glass ---------- */
+:root {
+  /* Surfaces courantes (.glass) [L12] */
+  --glass-sheen: linear-gradient(165deg, rgba(255,255,255,.14), transparent 36%, rgba(255,255,255,.025) 78%, rgba(255,255,255,.09));
+  --glass-blur: blur(8px) saturate(145%);
+  --glass-shadow: inset 0 1.5px 1px var(--glass-edge), inset 0 -2px 3px #ffffff18, inset 1px 0 2px #ffffff20, 0 8px 26px #16061929;
+
+  /* Barre de navigation [L13] */
+  --nav-blur: blur(5px) saturate(155%);
+  --nav-shadow: inset 0 2px 2px var(--spec), inset 0 -2px 4px #ffffff32, inset 2px 0 4px #ffffff1f, inset -2px 0 4px #ffffff1f, 0 9px 28px #16061935;
+
+  /* Panneau de filtres et fiche détaillée [L14] */
+  --panel-blur: blur(13px) saturate(125%);
+
+  /* Widgets d'accueil [L34] */
+  --widget-blur: blur(17px) saturate(135%);
+  --widget-shadow: inset 0 1.5px 1px var(--glass-edge), inset 0 -2px 3px #ffffff18, 0 12px 36px #240a2638;
+
+  /* Fonds sous fenêtres [L4, L24] */
+  --overlay-modal: #130b1b70;           /* + blur(6px) */
+  --overlay-drawer: #190b236e;          /* + blur(3px) */
+
+  /* Verre simplifié (réglage « Liquid Glass avancé » désactivé) [L69] */
+  --glass-blur-simple: blur(4px);
+}
+
+/* ---------- Typographie ---------- */
+:root {
+  --fw-regular: 400; --fw-medium: 500; --fw-semibold: 600; --fw-bold: 700;
+
+  --fs-h1: clamp(28px, 3vw, 42px);      /* lh 1.05, ls -.055em, 600 [L4] */
+  --fs-h1-mobile: 33px;                 /* [L6] */
+  --fs-home-h1: clamp(32px, 3.8vw, 52px); /* ls -.05em [L33] ; mobile 32px */
+  --fs-wordmark: 23px;                  /* 700, ls -1.6px [L4] */
+  --fs-eyebrow: 11px;                   /* 600, ls .08em, majuscules [L4] */
+  --fs-sub: 13px;                       /* lh 1.5 ; mobile 12px */
+  --fs-body-s: 12px;
+  --fs-card-name: 12px;                 /* 600 ; mobile 13px */
+  --fs-card-desc: 10px;                 /* mobile 11px */
+  --fs-chip: 11px;
+  --fs-tip: 11px;
+  --fs-notice: 10px;
+  --fs-total: clamp(29px, 3vw, 39px);   /* ls -.045em [L34] ; mobile 31px */
+  --fs-kpi: clamp(20px, 2.4vw, 34px);   /* ls -.05em [L57] */
+  --fs-widget-title: 15px;              /* ls -.25px ; mobile 14px */
+  --fs-panel-title: 16px;               /* ls -.03em */
+  --fs-modal-title: 20px;               /* ls -.5px ; mobile 17px */
+}
+
+/* ---------- Rayons d'angle ---------- */
+:root {
+  --r-nav: 36px;
+  --r-modal: 30px;
+  --r-widget: 29px;      /* mobile 24px */
+  --r-panel: 26px;       /* panneaux Collection/Meta ; mobile 24px ; filtres : 0 26px 26px 0 */
+  --r-tile: 24px;        /* tuiles de deck, onglets, recherche, pastilles */
+  --r-pill: 24px;
+  --r-primary: 25px;
+  --r-chip: 20px;
+  --r-domain: 15px;
+  --r-card-art: 11px;    /* mobile 12px */
+  --r-input: 12px;
+  --r-badge: 8px;
+  --r-round: 50%;
+}
+
+/* ---------- Mise en page ---------- */
+:root {
+  --nav-h: 66px;          /* haut 14px, côtés 20px [L4] */
+  --nav-h-mobile: 64px;   /* bas max(12px, safe-area) [L6] */
+  --mobile-head-h: 65px;
+  --sidebar-w: 252px;     /* 220px sous 1100px */
+  --content-pad: 16px 34px 60px;
+  --grid-gap: 22px 14px;  /* mobile 20px 12px */
+  --cols-default: 6;      /* réglable 4–8 sur PC ; 2 sur mobile */
+  --card-ratio: 63 / 88;
+  --icon-btn: 44px;
+  --bp-tablet: 1100px;
+  --bp-mobile: 760px;
+}
+
+/* ---------- Mouvement ---------- */
+:root {
+  /* Transition de page V3 [L41–L53] */
+  --bg-blur-inner: 28px;          /* pages internes */
+  --bg-scale-inner: 1.23;
+  --bg-scale-home: 1.015;         /* accueil : flou 0 */
+  --bg-transition: 1.1s cubic-bezier(.42,0,.25,1);
+  --veil-transition: 1.1s ease-in-out;
+  --page-out: .17s ease-out;      /* départ (fondu), échange à 170 ms [L104] */
+  --page-in: .55s cubic-bezier(.22,.7,.25,1);
+  --page-in-delay: .30s;
+
+  /* Parallaxe [L109] : amplitude 18px accueil, 7px pages internes ; coupée au tactile */
+  --parallax-home: 18px;
+  --parallax-inner: 7px;
+
+  /* Cartes [L20, L85] : inclinaison ±8°, agrandissement 1.055 */
+  --card-tilt-max: 8deg;
+  --card-hover-scale: 1.055;
+  --card-transition: .32s cubic-bezier(.2,.75,.2,1);
+
+  /* Composants */
+  --ease-out-soft: cubic-bezier(.22,1,.36,1);
+  --nav-indicator: .48s cubic-bezier(.22,1,.36,1);
+  --modal-transition: .48s cubic-bezier(.2,.85,.25,1.12); /* depuis scale .91 ; opacité .4s */
+  --drawer-transition: .42s cubic-bezier(.22,1,.36,1);
+  --theme-transition: .55s;
+  --widget-in: .65s cubic-bezier(.22,1,.36,1);  /* 2e widget décalé de .09s */
+}
+
+/* Réduction du mouvement : toutes transitions et animations coupées [L25, L38, L54] */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+}
+
+/* =====================================================================
+   Corrections validées par Bastien le 2026-12-03 (ajouts au prototype)
+   ===================================================================== */
+
+/* 1. Contraste des textes blancs de l'accueil en thème clair.
+      Voile localisé derrière l'en-tête (le reste du fond est inchangé).
+      Mesuré sur rendu 1440 × 900 : titre ≥ 5,2:1, sous-titre et sur-titre
+      ≥ 5,7:1 (5e centile du fond), contre ≈ 2,1:1 avant.
+      La mention « Données fictives » du bas n'existe que dans le prototype. */
+:root[data-theme="light"] {
+  --home-veil:
+    radial-gradient(ellipse 45% 30% at 18% 19%, rgba(60,14,42,.70), transparent),
+    linear-gradient(180deg, rgba(255,235,244,.28), transparent 34%, transparent 45%, rgba(255,235,244,.24) 100%);
+}
+
+/* 2. Icône profil : couleur du texte (comme les autres icônes de la barre),
+      couleur personnelle du joueur reportée sur un anneau de 2 px.
+      Mesuré en thème clair : ≈ 5,5:1 au lieu de ≈ 1,1:1. */
+:root {
+  --profile-icon: var(--text);
+  --profile-ring: 0 0 0 2px var(--player);   /* --player = couleur personnelle */
+}
+
+/* 3. Image de fond plus grande (original : 1942 × 809 px, trop petit).
+      Le fond déborde de 28 px de chaque côté et est agrandi de 1,5 % sur
+      l'accueil ; au format 12:5, c'est la hauteur qui limite.
+      - PC : 3840 × 1600 px, même cadrage 12:5 (net jusqu'aux écrans 1440p ;
+        écran 1080p : 1153 px de haut nécessaires ; 1440p : 1519 px).
+      - Téléphone (proposé) : 1440 × 3120 px, portrait, logo centré ;
+        sinon le téléphone n'affiche qu'une bande centrale de l'image.
+      Format de remise : PNG ; converti en WebP pour le site. */

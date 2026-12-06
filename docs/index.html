@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Rift+</title>
+<link rel="stylesheet" href="css/rift-tokens.css">
+<link rel="stylesheet" href="css/app.css">
+<script>
+  // Thème appliqué avant l'affichage pour éviter un flash (préférence locale ; profil en phase 6)
+  try { const t = localStorage.getItem('rift-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
+</head>
+<body>
+<div id="backdrop" aria-hidden="true"></div>
+<div id="veil" aria-hidden="true"></div>
+
+<svg aria-hidden="true" style="position:absolute;width:0;height:0"><defs>
+<symbol id="ico-cards" viewBox="0 0 24 24"><rect x="7" y="3" width="13" height="18" rx="3"/><path d="M4 17 2 7a2 2 0 0 1 2-2M11 8h5m-5 4h5m-5 4h3"/></symbol>
+<symbol id="ico-collection" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 9h18M9 13h6M8 3h8"/></symbol>
+<symbol id="ico-decks" viewBox="0 0 24 24"><path d="m12 3 10 6-10 6L2 9l10-6Zm-10 10 10 6 10-6M2 17l10 5 10-5"/></symbol>
+<symbol id="ico-meta" viewBox="0 0 24 24"><path d="M3 20V4m0 16h18M7 15l4-5 4 3 5-7m-4 0h4v4"/></symbol>
+<symbol id="ico-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/></symbol>
+<symbol id="ico-moon" viewBox="0 0 24 24"><path d="M20 15.5A9 9 0 0 1 8.5 4 9 9 0 1 0 20 15.5Z"/></symbol>
+<symbol id="ico-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></symbol>
+<symbol id="ico-filter" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2" fill="currentColor" stroke="none"/><circle cx="16" cy="12" r="2" fill="currentColor" stroke="none"/><circle cx="10" cy="18" r="2" fill="currentColor" stroke="none"/></symbol>
+<symbol id="ico-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+<symbol id="ico-sort" viewBox="0 0 24 24"><path d="M8 4v16m-4-4 4 4 4-4M16 20V4m-4 4 4-4 4 4"/></symbol>
+<symbol id="ico-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+<symbol id="ico-arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+<symbol id="ico-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="8" r="2"/><path d="m3 17 5-5 4 4 4-5 5 6"/></symbol>
+<symbol id="ico-profile" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></symbol>
+<symbol id="ico-logout" viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3"/></symbol>
+</defs></svg>
+
+<!-- Barre de navigation (PC : en haut ; téléphone : en bas) -->
+<header class="nav" id="nav" hidden>
+  <a class="wordmark" href="#/cartes">Rift+</a>
+  <nav class="nav-center" aria-label="Navigation principale">
+    <a class="icon-btn" href="#/cartes" data-route="cartes" aria-label="Cartes" data-tip="Cartes"><svg><use href="#ico-cards"/></svg></a>
+    <button class="icon-btn" disabled aria-label="Collection (phase 6)" data-tip="Collection — bientôt"><svg><use href="#ico-collection"/></svg></button>
+    <button class="icon-btn" disabled aria-label="Decks (phase 7)" data-tip="Decks — bientôt"><svg><use href="#ico-decks"/></svg></button>
+    <button class="icon-btn" disabled aria-label="Meta (phase 8)" data-tip="Meta — bientôt"><svg><use href="#ico-meta"/></svg></button>
+  </nav>
+  <div class="nav-end">
+    <button class="icon-btn profile-btn" id="logout" aria-label="Se déconnecter" data-tip="Se déconnecter"><svg><use href="#ico-logout"/></svg></button>
+    <button class="icon-btn theme-toggle" aria-label="Changer de thème" data-tip="Changer de thème"><svg><use href="#ico-moon"/></svg></button>
+  </div>
+</header>
+<header class="mobile-head" id="mobileHead" hidden>
+  <a class="wordmark" href="#/cartes">Rift+</a>
+  <div class="mobile-actions">
+    <button class="icon-btn" id="logoutMobile" aria-label="Se déconnecter"><svg><use href="#ico-logout"/></svg></button>
+    <button class="icon-btn theme-toggle" aria-label="Changer de thème"><svg><use href="#ico-moon"/></svg></button>
+  </div>
+</header>
+
+<!-- Connexion -->
+<section id="page-connexion" class="screen" hidden>
+  <main class="login-wrap">
+    <form class="login glass" id="loginForm" novalidate>
+      <div class="wordmark big">Rift+</div>
+      <p class="sub">Espace privé. Connecte-toi avec le compte créé pour toi.</p>
+      <label class="field">E-mail<input type="email" id="loginEmail" autocomplete="username" required></label>
+      <label class="field">Mot de passe<input type="password" id="loginPass" autocomplete="current-password" required></label>
+      <p class="form-error" id="loginError" role="alert"></p>
+      <button class="primary" type="submit" id="loginBtn">Se connecter</button>
+    </form>
+  </main>
+</section>
+
+<!-- Cartes -->
+<section id="page-cartes" class="screen" hidden>
+  <div class="layout">
+    <div class="mobile-filter-overlay" id="filterOverlay"></div>
+    <aside class="sidebar" id="filters" aria-label="Filtres">
+      <div class="side-head">
+        <h2>Filtres</h2>
+        <button class="link-btn" id="reset" type="button">Réinitialiser</button>
+        <button class="icon-btn filter-close" type="button" aria-label="Fermer les filtres"><svg><use href="#ico-close"/></svg></button>
+      </div>
+      <div id="filterGroups"></div>
+    </aside>
+    <main class="content">
+      <div class="page-head">
+        <div>
+          <div class="eyebrow">Bibliothèque</div>
+          <h1>Toutes les cartes</h1>
+          <p class="sub" id="dataInfo">Chargement des cartes…</p>
+        </div>
+      </div>
+      <div class="toolbar">
+        <button class="pill glass filter-open" type="button" aria-label="Ouvrir les filtres" aria-expanded="false"><svg><use href="#ico-filter"/></svg><span class="filter-badge" id="filterBadge" hidden></span></button>
+        <label class="search glass"><svg><use href="#ico-search"/></svg><input id="search" type="search" placeholder="Nom, texte, étiquette, n° (ex. OGN-066)…" aria-label="Rechercher une carte" autocomplete="off"></label>
+        <label class="pill glass sort"><svg><use href="#ico-sort"/></svg><select id="sort" aria-label="Trier les cartes">
+          <option value="ref">Référence</option>
+          <option value="name">Nom A–Z</option>
+          <option value="price-asc">Prix ↑</option>
+          <option value="price-desc">Prix ↓</option>
+          <option value="energy">Coût en énergie</option>
+          <option value="recent">Extension récente</option>
+        </select></label>
+        <label class="pill glass density"><svg><use href="#ico-grid"/></svg><input id="density" aria-label="Nombre de cartes par ligne" type="range" min="4" max="8" value="6"><span id="densityLabel">6</span></label>
+      </div>
+      <div class="results"><span id="count" class="count" aria-live="polite"></span><div id="chips" class="chips"></div></div>
+      <div class="grid" id="cardGrid"></div>
+      <div id="sentinel" aria-hidden="true"></div>
+      <p class="notice credits">Cartes, textes et illustrations : © Riot Games (galerie officielle), usage privé non commercial. Promos hors galerie : RiftHunt. Prix : Cardmarket (tendance du jour).</p>
+    </main>
+  </div>
+</section>
+
+<!-- Fiche carte -->
+<div class="overlay" id="overlay"></div>
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="modal-top">
+    <div><h2 id="modalTitle"></h2><div class="modal-subtitle" id="modalSub"></div></div>
+    <button class="icon-btn" id="closeModal" aria-label="Fermer"><svg><use href="#ico-close"/></svg></button>
+  </div>
+  <div class="tabs" role="tablist" id="modalTabs">
+    <button role="tab" data-tab="general" aria-selected="true">Général</button>
+    <button role="tab" data-tab="marche" aria-selected="false">Marché</button>
+    <button role="tab" data-tab="joueurs" aria-selected="false">Joueurs &amp; decks</button>
+  </div>
+  <div id="modalBody"></div>
+</div>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script src="js/vendor/supabase.js"></script>
+<script src="js/config.js"></script>
+<script src="js/libelles.js"></script>
+<script src="js/app.js"></script>
+<script src="js/cartes.js"></script>
+</body>
+</html>
