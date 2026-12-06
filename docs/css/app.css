@@ -435,7 +435,7 @@ h1{font-size:var(--fs-h1);line-height:1.05;font-weight:600;letter-spacing:-.055e
   .modal{padding:18px;max-height:calc(100vh - 24px);width:calc(100% - 20px)}
   .modal-body{grid-template-columns:1fr;gap:15px}
   .art.big{max-width:420px;justify-self:center}
-  .modal-body>.art.big{position:static}
+  .modal-body>.art.big{position:relative;top:auto}
   .modal-top h2{font-size:17px}
   .field input,.minmax select,.minmax input,.kw-search{font-size:16px}
   .wrap{padding:86px 15px 115px}
