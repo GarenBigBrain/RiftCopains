@@ -271,6 +271,10 @@ def construire(riot, rh, cm_prix, rh_prix, jour):
         r = cm.get(k["cardmarket_id"])
         for fin, cle, cle_usd in (("normale", "trend", "normal"), ("foil", "trend-foil", "foil")):
             eur = r.get(cle) if r else None
+            # Phase 8 : un prix tendance à 0 dans le fichier Cardmarket signifie « pas de tendance »
+            # (aucune vente récente), pas une carte gratuite -> traité comme prix indisponible
+            if eur is not None and float(eur) <= 0:
+                eur = None
             dol = val(usd.get(cid, {}), cle_usd, "market")
             if eur is None and dol is None:
                 continue

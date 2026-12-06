@@ -49,7 +49,9 @@
   const lieu = t => [t.city, t.country].filter(Boolean).join(', ') || 'Lieu non précisé';
   const bilan = d => `${d.wins ?? 0}-${d.draws ?? 0}-${d.losses ?? 0}`;
   const art = c => `<span class="art${c?.image_url ? '' : ' noimg'}">${c?.image_url ? `<img src="${esc(C.thumb(c.image_url))}" data-full="${esc(c.image_url)}" alt="" loading="lazy" onerror="riftImgFallback(this)" onload="riftImgLoaded(this)">` : ''}</span>`;
-  const legendeNom = d => card(d.legend_id) ? D().fullName(card(d.legend_id)) : (d.legend_name || 'Légende inconnue');
+  // Légende affichée « Champion, Titre » (ex. « Rengar, Pridestalker ») : la carte Riot porte le titre seul et le champion en étiquette
+  const legendeNom = d => { const L = card(d.legend_id), t = L && D().legendTag(L);
+    return L ? (t && !D().fullName(L).startsWith(t) ? `${t}, ${D().fullName(L)}` : D().fullName(L)) : (d.legend_name || 'Légende inconnue'); };
   const panel = (title, body) => `<section class="glass col-panel"><h2>${title}</h2>${body}</section>`;
   const place = n => n === 1 ? '1er' : n + 'e';
 
@@ -144,7 +146,7 @@
         <div class="glass col-panel"><small>Ma collection</small><strong>${pctTxt(cp.pct)}</strong><small>${cp.have} / ${cp.total} cartes</small></div>
         <div class="glass col-panel"><small>Coût manquant</small><strong>${euro(cp.missCost)}</strong><small>${cp.noPrice ? `${cp.noPrice} carte(s) sans prix` : 'Pour compléter avec ta collection'}</small></div>
         <div class="glass col-panel"><small>Légalité dans Rift+</small><strong><span class="dk-badge ${lg.status}">${D().STATUS[lg.status]}</span></strong><small>Règles et interdictions actuelles</small></div></div>
-      <div class="col-pair">${panel('Composition', (L ? `<h3 class="section-title">Légende</h3><div class="col-entry"><button type="button" class="col-smallart" data-card="${esc(L.id)}" aria-label="Fiche">${art(L)}</button><span class="col-entry-name"><b>${esc(D().fullName(L))}</b><small>${esc(L.public_code || L.id)}</small></span></div>` : '') + zones
+      <div class="col-pair">${panel('Composition', (L ? `<h3 class="section-title">Légende</h3><div class="col-entry"><button type="button" class="col-smallart" data-card="${esc(L.id)}" aria-label="Fiche">${art(L)}</button><span class="col-entry-name"><b>${esc(legendeNom(d))}</b><small>${esc(L.public_code || L.id)}</small></span></div>` : '') + zones
         + (d.unmatched ? `<p class="col-muted">${d.unmatched} carte(s) de la liste non reconnue(s) dans la base Rift+.</p>` : ''))}
         ${panel('Cartes qui me manquent', miss || '<p class="col-muted">Aucune : tu as toutes les cartes de ce deck.</p>')}</div>`;
   }
