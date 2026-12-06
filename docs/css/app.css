@@ -288,41 +288,52 @@ h1{font-size:var(--fs-h1);line-height:1.05;font-weight:600;letter-spacing:-.055e
 .dk-top-actions{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
 .dk-del{color:var(--dom-rouge)}
 .dk-tabs .n{font-size:10px;opacity:.75}
-.dk-tab-cartes{display:none}
-.dk-editor{display:grid;grid-template-columns:minmax(300px,420px) minmax(0,1fr);gap:18px;align-items:start}
-.dk-editor.ro{grid-template-columns:minmax(0,1fr)}
-.dk-pool{position:sticky;top:96px;max-height:calc(100vh - 110px);overflow:auto;border-radius:var(--r-panel);padding:16px;scrollbar-width:thin}
-.dk-pool-head{display:grid;gap:9px;margin-bottom:12px}
-.dk-pool-head .search{height:42px}
-.dk-pool-opts{display:flex;gap:8px;flex-wrap:wrap}
-.dk-pool-opts .pill{height:38px;flex:1;min-width:0;padding:0 12px}
-.dk-pool-opts .pill select{max-width:none;width:100%}
-.dk-pool-checks{display:flex;gap:2px 14px;flex-wrap:wrap}
-.dk-pool-grid{display:grid;gap:8px}
-.dk-pool-card{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);padding-bottom:8px}
-.dk-pool-art{width:46px;flex:none;background:none;padding:0}
-.dk-pool-art .art{transform:none;border-radius:6px}
-.dk-pool-meta{flex:1;min-width:0;display:grid;gap:2px}
-.dk-pool-name{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dk-pool-sub{font-size:11px;color:var(--muted);display:flex;gap:5px;align-items:center;flex-wrap:wrap}
-.dk-pool-sub b{color:var(--text)}
-.dk-in{color:var(--accent);font-weight:600}
+.dk-tab-mob{display:none}
+/* Construction : liste de cartes large, récapitulatif compact (demande de Bastien, 2026-12-06) */
+.dk-editor{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:20px;align-items:start}
+.dk-editor.ro{grid-template-columns:minmax(0,560px)}
+.dk-pool{min-width:0}
+.dk-pool-head{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:10px}
+.dk-pool-head .search{flex:1;min-width:200px}
+.dk-pool-checks{display:flex;gap:2px 16px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
+.dk-pool-checks .count{margin-left:auto}
+.dk-pool-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:22px 16px}
+.dk-card{display:grid;gap:7px;align-content:start;min-width:0}
+.dk-card-art{position:relative}
+.dk-card.in .art{box-shadow:0 0 0 2px var(--accent),0 5px 14px #0002}
+.dk-card-n{position:absolute;top:7px;left:7px;z-index:4;background:var(--accent);color:var(--onaccent);font-size:12px;font-weight:700;padding:3px 8px;border-radius:var(--r-badge);font-variant-numeric:tabular-nums}
+.dk-card-meta{display:grid;gap:3px;min-width:0;padding:0 2px}
+.dk-card-meta .card-desc{font-size:11px}
+.dk-card-btns{display:flex;justify-content:flex-end;gap:6px}
+.dk-card-btns .step{width:36px;height:36px}
+.dk-add{background:var(--accent);color:var(--onaccent);border-color:transparent}
+.dk-cost{display:inline-grid;place-items:center;min-width:18px;height:18px;border-radius:50%;background:var(--text);color:var(--body-bg);font-size:10px;font-weight:700;flex:none}
+.dk-cost.none{background:none}
 .dk-miss{color:var(--dom-rouge)}
 .dk-have{color:var(--dom-vert)}
-.dk-add{flex:none}
-.dk-compo{padding:18px 20px}
-.dk-zone{margin-bottom:18px}
+.dk-recap{position:sticky;top:96px;max-height:calc(100vh - 112px);overflow:auto;border-radius:var(--r-panel);padding:14px 14px 16px;scrollbar-width:thin}
+.dk-editor.ro .dk-recap{position:static;max-height:none}
+.dk-recap-head{display:flex;align-items:center;gap:14px;padding:2px 2px 12px;border-bottom:1px solid var(--line);margin-bottom:10px}
+.dk-recap-head span{display:grid;font-variant-numeric:tabular-nums}
+.dk-recap-head b{font-size:15px}
+.dk-recap-head small{font-size:10px;color:var(--muted)}
+.dk-recap-head .dk-badge{margin-left:auto}
+.dk-zone{margin-bottom:12px}
 .dk-zone:last-child{margin-bottom:0}
-.dk-zone h3{font-size:14px;margin:0 0 6px;display:flex;justify-content:space-between;gap:10px;align-items:baseline}
-.dk-entry .col-entry-name b{display:flex;align-items:center;gap:5px}
-.dk-entry .col-entry-name small{display:block}
-.dk-cost{display:inline-grid;place-items:center;min-width:18px;height:18px;border-radius:50%;background:var(--text);color:var(--body-bg);font-size:10px;font-weight:700}
-.dk-version{max-width:min(100%,300px);font-size:11px;background:var(--field);border:1px solid var(--line);border-radius:8px;padding:3px 6px;color:var(--text)}
+.dk-zone h3{font-size:12px;margin:0 0 4px;display:flex;justify-content:space-between;gap:8px;align-items:baseline;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.dk-zone .col-muted{font-size:11px;margin:2px 0}
+.dk-row{display:flex;align-items:center;gap:7px;padding:4px 0;border-bottom:1px solid var(--line);font-size:12px}
+.dk-row:last-child{border-bottom:0}
+.dk-row-main{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:2px}
+.dk-row-main small{font-size:10px;color:var(--muted)}
+.dk-row-name{background:none;padding:0;text-align:left;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:4px;min-width:0}
+.dk-row-name:hover{color:var(--accent)}
+.dk-row-q{font-weight:700;font-variant-numeric:tabular-nums;min-width:24px;text-align:right}
+.dk-mini{display:flex;gap:3px}
+.dk-mini .step{width:24px;height:24px;font-size:14px;border-radius:7px}
+.dk-legend .art{width:30px;flex:none;transform:none;border-radius:5px}
+.dk-version{width:100%;min-width:0;max-width:100%;font-size:10px;background:var(--field);border:1px solid var(--line);border-radius:6px;padding:1px 4px;color:var(--text)}
 .dk-version option{background:var(--body-bg)}
-.dk-entry-end{display:flex;align-items:center;gap:10px;flex:none}
-.dk-entry .step{width:32px;height:32px;font-size:16px;border-radius:10px}
-.dk-entry .stepper output{min-width:22px;font-size:14px}
-.dk-qty{font-weight:600;font-variant-numeric:tabular-nums}
 .dk-kpis{margin-bottom:0}
 .dk-side .col-pair:first-child{margin-top:0}
 .dk-check{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line)}
@@ -343,22 +354,29 @@ h1{font-size:var(--fs-h1);line-height:1.05;font-weight:600;letter-spacing:-.055e
 .dk-dialog .field select option{background:var(--body-bg)}
 .deck-list a{color:var(--accent)}
 @media (max-width:1100px){
-  .dk-editor{grid-template-columns:minmax(260px,340px) minmax(0,1fr)}
+  .dk-editor{grid-template-columns:minmax(0,1fr) 290px}
+  .dk-pool-grid{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}
 }
 @media (max-width:760px){
   .dk-list{grid-template-columns:1fr}
   .dk-tile{padding:14px;gap:12px}
   .dk-tile-art{width:72px}
-  .dk-tab-cartes{display:inline-block}
+  .dk-tab-mob{display:inline-block}.dk-tab-pc{display:none}
   .dk-editor,.dk-editor.ro{grid-template-columns:1fr}
-  .dk-editor[data-panel=cartes] .dk-side,.dk-editor:not([data-panel=cartes]) .dk-pool{display:none}
-  .dk-pool{position:static;max-height:none;padding:14px}
+  .dk-editor[data-panel=cartes] .dk-recap,.dk-editor[data-panel=deck] .dk-pool{display:none}
+  .dk-recap{position:static;max-height:none}
+  .dk-pool-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 12px}
+  .dk-pool-head .search{flex-basis:100%}
+  .dk-pool-head .pill{flex:1;min-width:0}
+  .dk-pool-head .pill select{max-width:none;width:100%}
+  .dk-pool-checks .count{margin-left:0;flex-basis:100%}
+  .dk-card-btns .step{width:44px;height:44px}
+  .dk-mini .step{width:34px;height:34px}
+  .dk-row{font-size:13px;padding:6px 0}
+  .dk-row-name{font-size:13px}
   .dk-top .pill,.dk-top-actions .pill{height:40px}
   .dk-title input{font-size:17px}
   .dk-top-actions{margin-left:0}
-  .dk-compo{padding:14px}
-  .dk-entry .step{width:38px;height:38px}
-  .dk-pool .step{width:44px;height:44px}
   .dk-version,.dk-text,.dk-notes textarea,.dk-title input,.dk-dialog .field select{font-size:16px}
 }
 

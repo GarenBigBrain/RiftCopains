@@ -137,8 +137,10 @@
     const runes = entries(d, 'runes'), nRunes = sumZone(d, 'runes');
     const badRunes = runes.filter(e => !e.c || !is(e.c, 'rune'));
     if (badRunes.length) add('err', 'rule', 'Runes', `Pas des runes : ${names(badRunes)}.`);
-    if (nRunes !== 12) add('err', 'count', 'Runes', `${nRunes} / 12 (exactement 12).`);
-    else if (!badRunes.length) add('ok', 'count', 'Runes', '12 / 12.');
+    // Choix de Bastien (2026-12-06) : runes facultatives dans Rift+ (les règles officielles en exigent 12)
+    if (!nRunes) add('info', 'rule', 'Runes', 'Non renseignées (facultatives dans Rift+). En tournoi : exactement 12 runes des domaines de la Légende.');
+    else if (nRunes !== 12) add('warn', 'rule', 'Runes', `${nRunes} / 12 : les règles officielles en exigent exactement 12 (non bloquant dans Rift+).`);
+    else if (!badRunes.length) add('ok', 'rule', 'Runes', '12 / 12.');
     // Champs de bataille
     const bf = entries(d, 'champs_de_bataille'), nBf = sumZone(d, 'champs_de_bataille');
     const badBf = bf.filter(e => !e.c || !is(e.c, 'battlefield'));
@@ -265,57 +267,58 @@
     return n;
   }
   function poolHtml() {
-    const P = V.pool, L = card(V.deck.legend_id), list = poolList(), own = ownedByName(uid());
+    const P = V.pool, list = poolList(), own = ownedByName(uid());
     const types = [['', 'Tous les types'], ...LIB.ordreTypes.map(t => [t, LIB.types[t]])];
     return `<div class="dk-pool-head">
         <label class="search glass"><svg><use href="#ico-search"/></svg><input id="dkPoolQ" type="search" placeholder="Nom, texte, étiquette…" aria-label="Rechercher une carte à ajouter" autocomplete="off" value="${esc(P.q)}"></label>
-        <div class="dk-pool-opts">
-          <label class="pill glass"><select id="dkPoolType" aria-label="Type de carte">${types.map(([v, l]) => `<option value="${v}"${P.type === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
-          <label class="pill glass"><select id="dkTarget" aria-label="Zone d'ajout"><option value="auto"${P.target === 'auto' ? ' selected' : ''}>Ajout automatique</option><option value="reserve"${P.target === 'reserve' ? ' selected' : ''}>Ajout en réserve</option></select></label>
-        </div>
-        <div class="dk-pool-checks">
-          <label class="check"><input type="checkbox" id="dkCompat"${P.compat ? ' checked' : ''}>Compatibles avec la Légende</label>
-          <label class="check"><input type="checkbox" id="dkOwned"${P.owned ? ' checked' : ''}>Possédées</label>
-          <label class="check"><input type="checkbox" id="dkAll"${P.all ? ' checked' : ''}>Toutes les versions</label>
-        </div>
-        <p class="count">${nb(list.length)} carte${list.length > 1 ? 's' : ''}${L ? '' : ' · commence par choisir la Légende'}</p>
+        <label class="pill glass"><select id="dkPoolType" aria-label="Type de carte">${types.map(([v, l]) => `<option value="${v}"${P.type === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+        <label class="pill glass"><select id="dkTarget" aria-label="Zone d'ajout"><option value="auto"${P.target === 'auto' ? ' selected' : ''}>Ajout automatique</option><option value="reserve"${P.target === 'reserve' ? ' selected' : ''}>Ajout en réserve</option></select></label>
       </div>
-      <div class="dk-pool-grid">${list.slice(0, P.shown).map(c => {
+      <div class="dk-pool-checks">
+        <label class="check"><input type="checkbox" id="dkCompat"${P.compat ? ' checked' : ''}>Compatibles avec la Légende</label>
+        <label class="check"><input type="checkbox" id="dkOwned"${P.owned ? ' checked' : ''}>Possédées</label>
+        <label class="check"><input type="checkbox" id="dkAll"${P.all ? ' checked' : ''}>Toutes les versions</label>
+        <span class="count">${nb(list.length)} carte${list.length > 1 ? 's' : ''}${card(V.deck.legend_id) ? '' : ' · commence par choisir la Légende'}</span>
+      </div>
+      <div class="grid dk-pool-grid">${list.slice(0, P.shown).map(c => {
         const n = inDeck(c), o = own.get(nameKey(c)) || 0;
-        return `<div class="dk-pool-card"><button type="button" class="dk-pool-art" data-card="${esc(c.id)}" aria-label="Fiche de ${esc(fullName(c))}">${art(c)}</button>
-          <div class="dk-pool-meta"><span class="dk-pool-name" title="${esc(fullName(c))}">${esc(fullName(c))}</span>
-          <span class="dk-pool-sub">${domDots(c)}${c.energy != null ? `<b>${c.energy}</b>` : ''}${esc(LIB.types[c.card_types[0]] || '')}${c.variant !== 'normale' ? ' · ' + esc(LIB.variantes[c.variant]) : ''}</span>
-          <span class="dk-pool-sub">${n ? `<span class="dk-in">×${n} dans le deck</span>` : ''}<span class="${o ? '' : 'dk-miss'}">${o ? `${o} possédée${o > 1 ? 's' : ''}` : 'non possédée'}</span></span></div>
-          <button type="button" class="step dk-add" data-dkadd="${esc(c.id)}" aria-label="Ajouter ${esc(fullName(c))}">+</button></div>`;
+        return `<div class="dk-card${n ? ' in' : ''}">
+          <button type="button" class="card dk-card-art" data-card="${esc(c.id)}" aria-label="Fiche de ${esc(fullName(c))}">${art(c)}${n ? `<span class="dk-card-n">×${n}</span>` : ''}</button>
+          <div class="dk-card-meta"><span class="card-name" title="${esc(fullName(c))}">${esc(fullName(c))}</span>
+            <span class="card-desc">${domDots(c)}${c.energy != null ? `<b class="dk-cost">${c.energy}</b>` : ''}${esc(LIB.types[c.card_types[0]] || '')}${c.variant !== 'normale' ? ' · ' + esc(LIB.variantes[c.variant]) : ''}</span>
+            <span class="card-desc ${o ? 'dk-have' : 'dk-miss'}">${o ? `${o} possédée${o > 1 ? 's' : ''}` : 'Non possédée'}</span></div>
+          <div class="dk-card-btns">${n ? `<button type="button" class="step" data-dkrem="${esc(c.id)}" aria-label="Retirer ${esc(fullName(c))}">−</button>` : ''}<button type="button" class="step dk-add" data-dkadd="${esc(c.id)}" aria-label="Ajouter ${esc(fullName(c))}">+</button></div>
+        </div>`;
       }).join('') || '<p class="empty">Aucune carte pour ces critères.</p>'}</div>
       ${list.length > P.shown ? '<div class="more-wrap"><button type="button" class="pill glass" data-dkact="poolmore">Afficher plus</button></div>' : ''}`;
   }
 
+  // Récapitulatif compact du deck
   function entryRow(e) {
     const c = e.c, mine = !ro(), vers = c ? versionsOf(c) : [];
     const own = ownedByName(uid()).get(c ? nameKey(c) : '') || 0;
-    const vsel = vers.length > 1 && mine
+    const ver = vers.length > 1 && mine
       ? `<select class="dk-version" data-dkver="${esc(e.zone + '|' + e.id)}" aria-label="Version de ${esc(c ? fullName(c) : e.id)}">${vers.map(v => `<option value="${esc(v.id)}"${v.id === e.id ? ' selected' : ''}>${esc(LIB.variantes[v.variant])} · ${esc(v.public_code || v.id)} · ${euro(v.price)}</option>`).join('')}</select>`
-      : `<small>${c ? esc(LIB.variantes[c.variant]) + ' · ' + esc(c.public_code || c.id) : 'Carte inconnue'}</small>`;
-    const stepper = mine ? `<span class="stepper"><button type="button" class="step" data-dkstep="-1" data-key="${esc(e.zone + '|' + e.id)}" aria-label="Retirer un exemplaire">−</button><output>${e.n}</output><button type="button" class="step" data-dkstep="1" data-key="${esc(e.zone + '|' + e.id)}" aria-label="Ajouter un exemplaire">+</button></span>` : `<span class="dk-qty">×${e.n}</span>`;
-    return `<div class="col-entry dk-entry">
-      <button type="button" class="col-smallart" data-card="${esc(e.id)}" aria-label="Fiche de ${esc(c ? fullName(c) : e.id)}">${art(c)}</button>
-      <span class="col-entry-name"><b>${domDots(c)} ${c?.energy != null ? `<span class="dk-cost">${c.energy}</span>` : ''}${esc(c ? fullName(c) : e.id)}</b>${vsel}
-        <small class="${own >= e.n ? 'dk-have' : 'dk-miss'}">${own >= e.n ? `Possédée (${own})` : `Il t'en manque ${e.n - own}`}</small></span>
-      <span class="dk-entry-end"><span class="num">${euro(priceOf(c))}</span>${stepper}</span></div>`;
+      : (c && c.variant !== 'normale' ? `<small>${esc(LIB.variantes[c.variant])}</small>` : '');
+    return `<div class="dk-row">
+      <span class="dk-cost${c?.energy == null ? ' none' : ''}">${c?.energy ?? ''}</span>
+      <span class="dk-row-main"><button type="button" class="dk-row-name" data-card="${esc(e.id)}" title="${esc(c ? fullName(c) : e.id)}">${domDots(c)}${esc(c ? fullName(c) : e.id)}</button>${ver}</span>
+      <span class="dk-row-q${own >= e.n ? '' : ' dk-miss'}" title="${own >= e.n ? `Possédée (${own})` : `Il t'en manque ${e.n - own}`}">×${e.n}</span>
+      ${mine ? `<span class="dk-mini"><button type="button" class="step" data-dkstep="-1" data-key="${esc(e.zone + '|' + e.id)}" aria-label="Retirer un exemplaire">−</button><button type="button" class="step" data-dkstep="1" data-key="${esc(e.zone + '|' + e.id)}" aria-label="Ajouter un exemplaire">+</button></span>` : ''}
+    </div>`;
   }
   function compositionHtml() {
-    const d = V.deck, L = card(d.legend_id), lg = legality(d);
-    const goal = { champion: '/ 1', principal: `· ${lg.nMain} / 40 avec le champion`, runes: '/ 12', champs_de_bataille: '/ 3', reserve: '/ 10' };
-    const legendBlock = `<section class="dk-zone"><h3>Légende <span class="num">${L ? 1 : 0} / 1</span></h3>${L
-      ? `<div class="col-entry dk-entry"><button type="button" class="col-smallart" data-card="${esc(L.id)}" aria-label="Fiche de ${esc(fullName(L))}">${art(L)}</button>
-          <span class="col-entry-name"><b>${domDots(L)} ${esc(fullName(L))}</b><small>${esc(L.domains.map(x => LIB.domaines.find(y => y.id === x)?.nom || x).join(' + '))} · étiquette ${esc(legendTag(L) || '?')}</small></span>
-          <span class="dk-entry-end"><span class="num">${euro(priceOf(L))}</span>${ro() ? '' : `<button type="button" class="step" data-dkact="unlegend" aria-label="Retirer la Légende">−</button>`}</span></div>`
-      : `<p class="col-muted">${ro() ? 'Aucune Légende.' : 'Choisis une Légende dans la liste des cartes : elle fixe les deux domaines du deck.'}</p>`}</section>`;
-    return legendBlock + ZONES.map(z => {
+    const d = V.deck, L = card(d.legend_id), lg = legality(d), val = value(d), cp = compat(d, uid());
+    const goal = { champion: '/ 1', principal: `${lg.nMain} / 40`, runes: '/ 12 · facultatif', champs_de_bataille: '/ 3', reserve: '/ 10' };
+    const head = `<div class="dk-recap-head"><span><b>${euro(val.v)}</b><small>valeur</small></span><span><b>${pctTxt(cp.pct)}</b><small>ma collection</small></span><span class="dk-badge ${lg.status}">${STATUS[lg.status]}</span></div>`;
+    const legend = `<section class="dk-zone"><h3>Légende <span class="num">${L ? 1 : 0} / 1</span></h3>${L
+      ? `<div class="dk-row dk-legend">${art(L)}<span class="dk-row-main"><button type="button" class="dk-row-name" data-card="${esc(L.id)}">${domDots(L)}${esc(fullName(L))}</button><small>${esc(L.domains.map(x => LIB.domaines.find(y => y.id === x)?.nom || x).join(' + '))} · ${esc(legendTag(L) || '?')}</small></span>${ro() ? '' : `<span class="dk-mini"><button type="button" class="step" data-dkact="unlegend" aria-label="Retirer la Légende">−</button></span>`}</div>`
+      : `<p class="col-muted">${ro() ? 'Aucune Légende.' : 'Choisis une Légende dans la liste : elle fixe les deux domaines du deck.'}</p>`}</section>`;
+    return head + legend + ZONES.map(z => {
       const list = entries(d, z.id).sort((a, b) => (a.c?.energy ?? 99) - (b.c?.energy ?? 99) || (a.c ? fullName(a.c) : a.id).localeCompare(b.c ? fullName(b.c) : b.id));
-      if (z.id === 'reserve' && !list.length && ro()) return '';
-      return `<section class="dk-zone"><h3>${z.nom} <span class="num">${sumZone(d, z.id)} ${goal[z.id]}</span></h3>${list.map(entryRow).join('') || `<p class="col-muted">${z.id === 'reserve' ? 'Facultative (tournois) : choisis « Ajout en réserve » au-dessus de la liste des cartes.' : 'Vide.'}</p>`}</section>`;
+      if ((z.id === 'reserve' || z.id === 'runes') && !list.length) return ro() ? '' : `<section class="dk-zone"><h3>${z.nom} <span class="num">0 ${goal[z.id]}</span></h3><p class="col-muted">${z.id === 'reserve' ? 'Facultative : choisis « Ajout en réserve ».' : 'Facultatives dans Rift+.'}</p></section>`;
+      const n = sumZone(d, z.id);
+      return `<section class="dk-zone"><h3>${z.nom} <span class="num">${z.id === 'principal' ? goal.principal : `${n} ${goal[z.id]}`}</span></h3>${list.map(entryRow).join('') || '<p class="col-muted">Vide.</p>'}</section>`;
     }).join('');
   }
   function bars(title, rows, total) {
@@ -344,7 +347,7 @@
         ${bars('Types de cartes', count(c => c.card_types.find(t => MAIN_TYPES.includes(t)), MAIN_TYPES.map(t => [t, LIB.types[t]])), total)}</div>
       <div class="col-pair">${bars('Coût en pouvoir', count(c => c.power == null ? 0 : c.power, [[0, 'Aucun'], [1, '1'], [2, '2'], [3, '3'], [4, '4']]), total)}
         ${bars('Domaines (deck principal)', doms.length ? doms : [['—', 0]], 0)}</div>
-      <div class="col-pair">${bars('Runes par domaine', runes.length ? runes : [['—', 0]], 12)}
+      <div class="col-pair">${runes.length ? bars('Runes par domaine', runes, 12) : '<section class="glass col-panel"><h2>Runes par domaine</h2><p class="col-muted">Runes non renseignées (facultatives).</p></section>'}
         <section class="glass col-panel"><h2>Compatibilité des collections</h2>${players.map(({ p, cp }) => `<div class="col-bar"><div class="col-line">${who(p)}<span class="num">${cp.have} / ${cp.total} · ${pctTxt(cp.pct)} · manque ${euro(cp.missCost)}</span></div><div class="col-track"><i style="width:${cp.pct}%;background:${esc(p.couleur)}"></i></div></div>`).join('')}
         <p class="col-muted">Toutes les versions d'une carte comptent (même nom complet), normales et foils.</p></section></div>
       <section class="glass col-panel"><h2>Cartes qui me manquent</h2>${miss.map(m => `<div class="col-entry"><button type="button" class="col-smallart" data-card="${esc(m.c.id)}" aria-label="Fiche de ${esc(fullName(m.c))}">${art(m.c)}</button><span class="col-entry-name"><b>${esc(fullName(m.c))}</b><small>×${m.n} · ${euro(priceOf(m.c))} l'unité</small></span><span class="num">${priceOf(m.c) == null ? '—' : euro(priceOf(m.c) * m.n)}</span></div>`).join('') || '<p class="col-muted">Aucune : tu as toutes les cartes du deck.</p>'}
@@ -359,7 +362,10 @@
   }
   function editorHtml() {
     const d = V.deck, p = profile(d.author_id), lg = legality(d), mine = !ro();
-    const panel = V.panel;
+    const build = V.panel === 'cartes' || V.panel === 'deck';
+    const tabs = [['construction', 'Construction', 'dk-tab-pc'], ['cartes', 'Cartes', 'dk-tab-mob'], ['deck', `Deck <span class="n">${lg.nMain}</span>`, 'dk-tab-mob'], ['analyse', 'Analyse', ''], ['legalite', 'Légalité', '']]
+      .filter(([k]) => mine || k !== 'cartes');
+    const sel = k => k === 'construction' ? build : V.panel === k;
     return `<div class="dk-top">
         <button type="button" class="pill glass" data-dkact="back" aria-label="Retour à la liste des decks">← Decks</button>
         ${mine ? `<label class="dk-title"><span class="sr">Nom du deck</span><input id="dkName" maxlength="80" value="${esc(d.name)}" autocomplete="off"></label>
@@ -373,29 +379,25 @@
           ${mine ? `<button type="button" class="pill glass" data-dkact="duplicate">Dupliquer</button><button type="button" class="pill glass dk-del" data-dkact="delete">Supprimer</button>` : ''}
         </span>
       </div>
-      <div class="tabs dk-tabs" role="tablist">${[['cartes', 'Cartes'], ['deck', 'Deck'], ['analyse', 'Analyse'], ['legalite', 'Légalité']].filter(([k]) => mine || k !== 'cartes')
-        .map(([k, l]) => `<button role="tab" data-dkpanel="${k}" aria-selected="${panel === k || (k === 'deck' && panel === 'cartes' && !mobile())}" class="${k === 'cartes' ? 'dk-tab-cartes' : ''}">${l}${k === 'deck' ? ` <span class="n">${lg.nMain}</span>` : ''}</button>`).join('')}</div>
-      <div class="dk-editor${mine ? '' : ' ro'}" data-panel="${panel}">
-        ${mine ? `<aside class="glass dk-pool" id="dkPool">${poolHtml()}</aside>` : ''}
-        <section class="dk-side" id="dkSide">${sideHtml()}</section>
-      </div>
+      <div class="tabs dk-tabs" role="tablist">${tabs.map(([k, l, cls]) => `<button role="tab" data-dkpanel="${k}" aria-selected="${sel(k)}" class="${cls}">${l}</button>`).join('')}</div>
+      ${build ? `<div class="dk-editor${mine ? '' : ' ro'}" data-panel="${V.panel}">
+          ${mine ? `<section class="dk-pool" id="dkPool">${poolHtml()}</section>` : ''}
+          <aside class="glass dk-recap" id="dkSide">${compositionHtml()}</aside>
+        </div>` : `<section id="dkSide">${sideHtml()}</section>`}
       ${mine ? `<label class="field dk-notes">Notes<textarea id="dkNotes" rows="3" maxlength="2000" placeholder="Plan de jeu, choix de cartes…">${esc(d.notes || '')}</textarea></label>` : (d.notes ? `<section class="glass col-panel dk-notes"><h2>Notes</h2><p class="dk-notes-ro">${esc(d.notes)}</p></section>` : '')}`;
   }
-  const mobile = () => matchMedia('(max-width:760px)').matches;
   function sideHtml() {
-    const p = V.panel === 'cartes' ? 'deck' : V.panel;
-    return p === 'analyse' ? analyseHtml() : p === 'legalite' ? legaliteHtml() : `<div class="glass col-panel dk-compo">${compositionHtml()}</div>`;
+    return V.panel === 'analyse' ? analyseHtml() : V.panel === 'legalite' ? legaliteHtml() : compositionHtml();
   }
   function refreshEditor(what = 'all') {
     if (!V.deck || $('#page-decks').hidden) return;
     if (what === 'all') { const y = window.scrollY; $('#dkBody').innerHTML = editorHtml(); window.scrollTo(0, y); return; }
-    const side = $('#dkSide'); if (side) side.innerHTML = sideHtml();
-    if (what === 'both') { const pool = $('#dkPool'); if (pool) { const st = pool.scrollTop; pool.innerHTML = poolHtml(); pool.scrollTop = st; } }
+    const side = $('#dkSide'); if (side) { const st = side.scrollTop; side.innerHTML = sideHtml(); side.scrollTop = st; }
+    if (what === 'both') { const pool = $('#dkPool'); if (pool) pool.innerHTML = poolHtml(); }
     const lg = legality(V.deck), s = $('#dkStatus');
     if (s) { s.className = 'dk-badge ' + lg.status; s.textContent = STATUS[lg.status]; }
     const n = document.querySelector('[data-dkpanel="deck"] .n'); if (n) n.textContent = lg.nMain;
   }
-
   // ---------- Modifications et enregistrement ----------
   function addCard(id) {
     const d = V.deck, c = card(id); if (!c || ro()) return;
@@ -422,6 +424,14 @@
     const d = V.deck, n = (d.cards.get(key) || 0) + delta;
     if (n <= 0) d.cards.delete(key); else d.cards.set(key, Math.min(key.startsWith('champion|') ? 1 : 99, n));
     changed(false);
+  }
+  // Retrait depuis la liste des cartes : réserve si l'ajout vise la réserve, sinon principal, champion, champs, runes
+  function removeCard(id) {
+    const d = V.deck;
+    if (d.legend_id === id) { d.legend_id = null; V.pool.type = 'legend'; changed(true); return; }
+    const order = V.pool.target === 'reserve' ? ['reserve', 'principal', 'champion', 'champs_de_bataille', 'runes'] : ['principal', 'champion', 'champs_de_bataille', 'runes', 'reserve'];
+    const z = order.find(z => d.cards.has(z + '|' + id));
+    if (z) step(z + '|' + id, -1);
   }
   function setVersion(key, newId) {
     const d = V.deck, [zone] = key.split('|'), n = d.cards.get(key) || 0, nk = zone + '|' + newId;
@@ -507,7 +517,7 @@
     const out = [`Rift+ — ${d.name}`, `Format : ${FORMATS[d.format] || d.format}`, '', SECTION.legende, L ? line(1, L, L.id) : ''];
     for (const z of ZONES) {
       const list = entries(d, z.id).sort((a, b) => (a.c?.energy ?? 99) - (b.c?.energy ?? 99) || (a.c ? fullName(a.c) : a.id).localeCompare(b.c ? fullName(b.c) : b.id));
-      if (!list.length && z.id === 'reserve') continue;
+      if (!list.length && (z.id === 'reserve' || z.id === 'runes')) continue;
       out.push('', SECTION[z.id], ...list.map(e => line(e.n, e.c, e.id)));
     }
     return out.filter((l, i, a) => !(l === '' && a[i - 1] === '')).join('\n').trim() + '\n';
@@ -660,7 +670,8 @@
     else if (a.dkexport) { const d = V.decks.find(x => x.id === a.dkexport); if (d) showExport(d); }
     else if (a.dkadd) addCard(a.dkadd);
     else if (a.dkstep) step(a.key, +a.dkstep);
-    else if (a.dkpanel) { V.panel = a.dkpanel; refreshEditor('all'); }
+    else if (a.dkpanel) { V.panel = a.dkpanel === 'construction' ? 'cartes' : a.dkpanel; refreshEditor('all'); }
+    else if (a.dkrem) removeCard(a.dkrem);
     else if (a.dkact) {
       const act = a.dkact;
       if (act === 'new') {
