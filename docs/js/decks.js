@@ -61,7 +61,7 @@
 
   // ---------- État ----------
   const V = { tab: 'miens', fmt: 'tous', who: 'tous', q: '', decks: [], rows: {}, loaded: false,
-    deck: null, panel: 'deck', pool: { q: '', type: '', compat: true, owned: false, all: false, target: 'auto', shown: 60 } };
+    deck: null, panel: 'deck', pool: { q: '', type: '', compat: true, owned: false, all: false, champ: false, target: 'auto', shown: 60 } };
   const profile = id => C.S.profiles.find(p => p.id === id);
 
   async function all(query) {
@@ -257,6 +257,8 @@
       if (P.compat && allowed && !is(c, 'legend') && c.domains.length && !c.domains.every(x => allowed.has(x))) return false;
       if (P.compat && L && c.super_types.includes('signature') && !tagsOf(c).includes(legendTag(L))) return false;
       if (P.owned && !mineOwned.get(nameKey(c))) return false;
+      // Suggestion de Bastien (2026-12-06) : unités Champion portant l'étiquette de la Légende
+      if (P.champ && !(L && is(c, 'unit') && c.super_types.includes('champion') && tagsOf(c).includes(legendTag(L)))) return false;
       for (const w of words) if (!c.hay.includes(w)) return false;
       return true;
     }).sort((a, b) => (a.energy ?? 99) - (b.energy ?? 99) || fullName(a).localeCompare(fullName(b)) || C.SORTS.ref(a, b));
@@ -275,6 +277,7 @@
         <label class="pill glass"><select id="dkTarget" aria-label="Zone d'ajout"><option value="auto"${P.target === 'auto' ? ' selected' : ''}>Ajout automatique</option><option value="reserve"${P.target === 'reserve' ? ' selected' : ''}>Ajout en réserve</option></select></label>
       </div>
       <div class="dk-pool-checks">
+        <label class="check"><input type="checkbox" id="dkChamp"${P.champ ? ' checked' : ''}${card(V.deck.legend_id) ? '' : ' disabled'}>Champions de la Légende</label>
         <label class="check"><input type="checkbox" id="dkCompat"${P.compat ? ' checked' : ''}>Compatibles avec la Légende</label>
         <label class="check"><input type="checkbox" id="dkOwned"${P.owned ? ' checked' : ''}>Possédées</label>
         <label class="check"><input type="checkbox" id="dkAll"${P.all ? ' checked' : ''}>Toutes les versions</label>
@@ -636,7 +639,7 @@
     if (!V.deck || V.deck.id !== id) {
       V.deck = { ...src, cards: new Map(src.cards), saved: { cards: new Map(src.cards) } };
       V.panel = ro() ? 'deck' : (src.legend_id ? 'deck' : 'cartes');
-      V.pool.q = ''; V.pool.type = src.legend_id ? '' : 'legend'; V.pool.shown = 60; V.pool.target = 'auto';
+      V.pool.q = ''; V.pool.champ = false; V.pool.type = src.legend_id ? '' : 'legend'; V.pool.shown = 60; V.pool.target = 'auto';
     }
     $('#dkBody').innerHTML = editorHtml();
   }
@@ -656,7 +659,7 @@
     else if (t.id === 'dkFormat') { V.deck.format = t.value; changed(false); }
     else if (t.id === 'dkPoolType') { V.pool.type = t.value; V.pool.shown = 60; $('#dkPool').innerHTML = poolHtml(); }
     else if (t.id === 'dkTarget') { V.pool.target = t.value; }
-    else if (t.id === 'dkCompat' || t.id === 'dkOwned' || t.id === 'dkAll') { V.pool[{ dkCompat: 'compat', dkOwned: 'owned', dkAll: 'all' }[t.id]] = t.checked; V.pool.shown = 60; $('#dkPool').innerHTML = poolHtml(); }
+    else if (t.id === 'dkCompat' || t.id === 'dkOwned' || t.id === 'dkAll' || t.id === 'dkChamp') { V.pool[{ dkCompat: 'compat', dkOwned: 'owned', dkAll: 'all', dkChamp: 'champ' }[t.id]] = t.checked; V.pool.shown = 60; $('#dkPool').innerHTML = poolHtml(); }
     else if (t.dataset.dkver) setVersion(t.dataset.dkver, t.value);
   });
   document.addEventListener('click', async e => {
