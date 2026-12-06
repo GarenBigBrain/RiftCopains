@@ -80,8 +80,31 @@
     const top = st.top.slice(0, 6).map(t => `<div class="col-entry"><button type="button" class="col-smallart" data-card="${C.esc(t.c.id)}" aria-label="Ouvrir ${C.esc(t.c.name_en)}"><span class="art">${t.c.image_url ? `<img src="${C.esc(C.thumb(t.c.image_url))}" alt="" loading="lazy">` : ''}</span></button>
       <span class="col-entry-name"><b>${C.esc(t.c.name_en)}</b><small>${C.esc(t.c.public_code || t.c.id)} · ${C.esc(LIB.variantes[t.c.variant])}${t.f === 'foil' ? ' · foil' : ''} · ×${t.n}</small></span><span class="num">${C.euro(t.unit)}</span></div>`).join('');
     return kpis(st)
+      + panel('Évolution de la valeur', '<div id="colHistory"><p class="col-muted">Chargement…</p></div>')
       + `<div class="col-pair">${panel('Progression par extension', sets + '<p class="col-muted">Cartes de base de la galerie officielle (version normale).</p>')}${panel('Versions spéciales', specials + '<p class="col-muted">Références distinctes possédées, hors progression.</p>')}</div>`
       + `<div class="col-pair">${panel('Répartition par rareté', rar + '<p class="col-muted">Part des exemplaires.</p>')}${panel('Cartes les plus précieuses', top + (st.estimated ? `<p class="col-muted">${nb(st.estimated)} exemplaire(s) évalué(s) au prix de l'autre finition, faute de prix pour la leur.</p>` : ''))}</div>`;
+  }
+
+  // ---------- Évolution de la valeur (relevé chaque nuit par le script, phase 8) ----------
+  async function loadHistory(user) {
+    const { data, error } = await window.RIFT.sb.from('collection_value_history').select('snapshot_date,value_eur').eq('user_id', user).order('snapshot_date');
+    const el = $('#colHistory');
+    if (!el || V.player !== user || V.tab !== 'apercu') return;
+    if (error) { el.innerHTML = '<p class="col-muted">Données indisponibles (erreur de lecture).</p>'; return; }
+    if (data.length < 2) {
+      el.innerHTML = `<p class="col-muted">Données indisponibles : ${data.length ? `premier relevé le ${C.dateFr(data[0].snapshot_date)} (${C.euro(+data[0].value_eur)}). ` : ''}La valeur est relevée chaque nuit au prix tendance du jour ; la courbe apparaît dès le deuxième relevé.</p>`;
+      return;
+    }
+    const W = 640, H = 180, L = 56, R = 12, T = 12, B = 28, n = data.length;
+    const vals = data.map(d => +d.value_eur);
+    let lo = Math.min(...vals), hi = Math.max(...vals); if (hi === lo) { lo = Math.max(0, lo - 1); hi += 1; }
+    const x = i => L + (i / (n - 1)) * (W - L - R), y = v => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+    const first = vals[0], last = vals[n - 1], diff = last - first;
+    el.innerHTML = `<svg class="chart wide" viewBox="0 0 ${W} ${H}" role="img" aria-label="Évolution de la valeur de la collection en euros">
+      ${[lo, (lo + hi) / 2, hi].map(t => `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" class="grid-line"/><text x="${L - 6}" y="${y(t) + 4}" text-anchor="end">${C.euro(t)}</text>`).join('')}
+      <text x="${L}" y="${H - 8}">${C.dateFr(data[0].snapshot_date)}</text><text x="${W - R}" y="${H - 8}" text-anchor="end">${C.dateFr(data[n - 1].snapshot_date)}</text>
+      <polyline class="line normale" points="${vals.map((v, i) => `${x(i)},${y(v)}`).join(' ')}"/>
+    </svg><p class="col-muted">${n} relevés · ${diff >= 0 ? '+' : '−'}${C.euro(Math.abs(diff))} depuis le ${C.dateFr(data[0].snapshot_date)}. Relevé chaque nuit ; la valeur affichée en haut utilise les prix du jour et les quantités actuelles.</p>`;
   }
 
   // ---------- Inventaire ----------
@@ -170,6 +193,7 @@
       : V.player === C.uid() ? 'Ta collection. Pour modifier une quantité, ouvre la carte.' : `Collection de ${p?.pseudo || '?'} (consultation).`;
     if (V.tab === 'inventaire') { $('#colBody').innerHTML = inventaireShell(); inventaireList(); }
     else $('#colBody').innerHTML = V.tab === 'comparaison' ? comparaison() : apercu();
+    if (V.tab === 'apercu' && $('#colHistory')) loadHistory(V.player);
   }
   // Après une saisie : mise à jour sans perdre la position ni la recherche
   let pendingRender = false;

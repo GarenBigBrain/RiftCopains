@@ -296,6 +296,49 @@ def envoyer(table, lignes, conflit, paquet=200):
     log(f"{table} : {len(lignes)} lignes envoyées")
 
 
+def lire(table, requete, paquet=1000):
+    """Lecture paginée d'une table (clé secrète)."""
+    base = os.environ["SUPABASE_URL"].rstrip("/")
+    cle = os.environ["SUPABASE_SECRET_KEY"]
+    out, debut = [], 0
+    while True:
+        req = urllib.request.Request(
+            f"{base}/rest/v1/{table}?{requete}",
+            headers={"apikey": cle, "Range-Unit": "items", "Range": f"{debut}-{debut + paquet - 1}"})
+        with urllib.request.urlopen(req, timeout=120) as r:
+            lot = json.loads(r.read())
+        out += lot
+        if len(lot) < paquet:
+            return out
+        debut += paquet
+
+
+# Phase 8 : comptes de test exclus du relevé de valeur (supprimés en phase 9)
+COMPTES_TEST = {"test-a", "test-b"}
+
+def valeurs_collections(prix, jour):
+    """Valeur de chaque collection au prix tendance du jour, même règle que la page
+    Collection : prix de la finition possédée, à défaut celui de l'autre finition."""
+    tarif = collections.defaultdict(dict)
+    for p in prix:
+        if p["trend_eur"] is not None:
+            tarif[p["card_id"]][p["finish"]] = float(p["trend_eur"])
+    profils = lire("profiles", "select=id,pseudo&order=id")
+    lignes = lire("collection", "select=user_id,card_id,finish,quantity&order=user_id,card_id,finish")
+    valeur = collections.Counter()
+    for r in lignes:
+        t = tarif.get(r["card_id"], {})
+        autre = "normale" if r["finish"] == "foil" else "foil"
+        u = t.get(r["finish"], t.get(autre))
+        if u is not None:
+            valeur[r["user_id"]] += u * r["quantity"]
+    sortie = [{"user_id": p["id"], "snapshot_date": jour, "value_eur": round(valeur[p["id"]], 2)}
+              for p in profils if p["pseudo"] not in COMPTES_TEST]
+    log("Valeur des collections : " + ", ".join(f"{p['pseudo']} {valeur[p['id']]:.2f} €"
+                                                for p in profils if p["pseudo"] not in COMPTES_TEST))
+    return sortie
+
+
 # ---------------------------------------------------------------- programme
 def main():
     essai = "--essai" in sys.argv
@@ -333,6 +376,7 @@ def main():
     envoyer("sets", list(sets.values()), "code")
     envoyer("cards", [dict(k, updated_at=datetime.now(timezone.utc).isoformat()) for k in cartes.values()], "id")
     envoyer("prices", prix, "card_id,finish,price_date")
+    envoyer("collection_value_history", valeurs_collections(prix, jour), "user_id,snapshot_date")
     resume = {"date": jour, "heure_utc": f"{datetime.now(timezone.utc):%H:%M}", "cartes": len(cartes),
               "cartes_riot": orig["riot"], "cartes_rifthunt": orig["rifthunt"], "riot_annoncees": total,
               "sets": len(sets), "prix": len(prix)}

@@ -164,6 +164,7 @@ h1{font-size:var(--fs-h1);line-height:1.05;font-weight:600;letter-spacing:-.055e
 .modal .primary{margin-top:6px}
 .chart{width:100%;height:auto;display:block}
 .chart{max-width:560px}
+.chart.wide{max-width:none}
 .chart text{font-size:10px;fill:var(--muted);stroke:none}
 .chart .grid-line{stroke:var(--line);stroke-width:1}
 .chart .line{fill:none;stroke-width:2;vector-effect:non-scaling-stroke}
