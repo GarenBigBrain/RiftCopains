@@ -530,7 +530,11 @@
   window.RIFT.cartes = {
     S, esc, euro, thumb, svg, dateFr, domColor, qtyOf, uid, SORTS,
     ensure: () => window.RIFT.pages.cartes.show(),
-    async refreshCollection() { setCollection(await readCollection()); },
+    async refreshCollection() {          // collections et liste des joueurs (un compte peut avoir été créé depuis le chargement)
+      const [rows, prof] = await Promise.all([readCollection(), sb.from('profiles').select('id,pseudo,couleur,created_at').order('created_at')]);
+      if (prof.error) throw prof.error;
+      S.profiles = prof.data; setCollection(rows);
+    },
     setProfile(p) { const i = S.profiles.findIndex(x => x.id === p.id); if (i >= 0) Object.assign(S.profiles[i], p); },
     refreshGridQty() { document.querySelectorAll('#cardGrid .card[data-card]').forEach(el => { const n = S.owned[el.dataset.card] || 0, q = el.querySelector('.qty'); if (q) { q.textContent = '×' + n; q.classList.toggle('zero', !n); } }); },
   };
