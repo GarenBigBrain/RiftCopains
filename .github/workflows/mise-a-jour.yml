@@ -5,8 +5,11 @@
 #   dépôt : cette activité évite que GitHub désactive la planification
 #   (dépôt public sans activité pendant 60 jours).
 # Lancement manuel : onglet Actions > Mise à jour des données > Run workflow
-#   mode « essai »  : aucune écriture en base, rapport dans rapports/essai-import.md
-#   mode « import » : écrit dans Supabase (secrets SUPABASE_URL et SUPABASE_SECRET_KEY)
+#   mode « essai »      : aucune écriture en base, rapport dans rapports/essai-import.md
+#   mode « import »     : écrit dans Supabase (secrets SUPABASE_URL et SUPABASE_SECRET_KEY)
+#   mode « meta-essai » : lit TopDeck.gg sans écrire, rapport dans rapports/essai-meta.md
+# Phase 8 : le travail « meta » (tournois TopDeck.gg, secret TOPDECK_API_KEY) est séparé :
+#   son échec n'empêche pas la mise à jour des cartes et des prix, et reste visible (croix rouge).
 name: Mise à jour des données
 
 on:
@@ -19,7 +22,7 @@ on:
         required: true
         default: essai
         type: choice
-        options: [essai, import]
+        options: [essai, import, meta-essai]
 
 permissions:
   contents: write
@@ -43,7 +46,7 @@ jobs:
         run: python scripts/import_donnees.py --essai
 
       - name: Import dans Supabase
-        if: inputs.mode != 'essai'
+        if: inputs.mode != 'essai' && inputs.mode != 'meta-essai'
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
@@ -66,4 +69,30 @@ jobs:
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
           git add donnees/derniere-maj.json
           git commit -m "Mise à jour hebdomadaire : état des données" || echo "Rien à enregistrer"
+          git push
+
+  meta:
+    needs: mise-a-jour
+    if: always() && inputs.mode != 'essai'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Tournois TopDeck.gg
+        env:
+          TOPDECK_API_KEY: ${{ secrets.TOPDECK_API_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python scripts/import_meta.py ${{ inputs.mode == 'meta-essai' && '--essai' || '' }}
+      - name: Enregistrement du rapport d'essai meta
+        if: inputs.mode == 'meta-essai'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git pull -q
+          git add rapports/essai-meta.md
+          git commit -m "Phase 8 : rapport d'essai meta" || echo "Rapport inchangé"
           git push
