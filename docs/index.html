@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>Rift+</title>
-<link rel="stylesheet" href="css/rift-tokens.css?v=6.1">
-<link rel="stylesheet" href="css/app.css?v=6.1">
+<link rel="stylesheet" href="css/rift-tokens.css?v=7">
+<link rel="stylesheet" href="css/app.css?v=7">
 <script>
   // Thème appliqué avant l'affichage pour éviter un flash (copie locale du thème enregistré dans le profil)
   try { const t = localStorage.getItem('rift-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
@@ -40,7 +40,7 @@
   <nav class="nav-center" aria-label="Navigation principale">
     <a class="icon-btn" href="#/cartes" data-route="cartes" aria-label="Cartes" data-tip="Cartes"><svg><use href="#ico-cards"/></svg></a>
     <a class="icon-btn" href="#/collection" data-route="collection" aria-label="Collection" data-tip="Collection"><svg><use href="#ico-collection"/></svg></a>
-    <button class="icon-btn" disabled aria-label="Decks (phase 7)" data-tip="Decks — bientôt"><svg><use href="#ico-decks"/></svg></button>
+    <a class="icon-btn" href="#/decks" data-route="decks" aria-label="Decks" data-tip="Decks"><svg><use href="#ico-decks"/></svg></a>
     <button class="icon-btn" disabled aria-label="Meta (phase 8)" data-tip="Meta — bientôt"><svg><use href="#ico-meta"/></svg></button>
   </nav>
   <div class="nav-end">
@@ -132,6 +132,26 @@
   </main>
 </section>
 
+<!-- Decks -->
+<section id="page-decks" class="screen" hidden>
+  <main class="wrap">
+    <div class="page-head" id="dkHead">
+      <div>
+        <div class="eyebrow">Espace partagé</div>
+        <h1>Decks</h1>
+        <p class="sub">Tes decks et ceux de tes amis, avec légalité et compatibilité avec vos collections.</p>
+      </div>
+    </div>
+    <div id="dkBody"><p class="count">Chargement…</p></div>
+    <p class="notice credits">Légalité : règles officielles Riftbound (Core Rules du 9 octobre 2026, Tournament Rules) et interdictions du 23 novembre 2026. Valeur au prix tendance Cardmarket du jour.</p>
+  </main>
+  <div class="overlay" id="dkOverlay"></div>
+  <div class="modal dk-dialog" id="dkDialog" role="dialog" aria-modal="true" aria-labelledby="dkDlgTitle">
+    <div class="modal-top"><h2 id="dkDlgTitle"></h2><button class="icon-btn" id="dkDlgClose" aria-label="Fermer"><svg><use href="#ico-close"/></svg></button></div>
+    <div id="dkDlgBody"></div>
+  </div>
+</section>
+
 <!-- Profil -->
 <section id="page-profil" class="screen" hidden>
   <main class="wrap narrow">
@@ -163,12 +183,13 @@
 
 <div class="toast" id="toast" role="status" hidden></div>
 
-<script src="js/vendor/supabase.js?v=6.1"></script>
-<script src="js/config.js?v=6.1"></script>
-<script src="js/libelles.js?v=6.1"></script>
-<script src="js/app.js?v=6.1"></script>
-<script src="js/cartes.js?v=6.1"></script>
-<script src="js/collection.js?v=6.1"></script>
-<script src="js/profil.js?v=6.1"></script>
+<script src="js/vendor/supabase.js?v=7"></script>
+<script src="js/config.js?v=7"></script>
+<script src="js/libelles.js?v=7"></script>
+<script src="js/app.js?v=7"></script>
+<script src="js/cartes.js?v=7"></script>
+<script src="js/collection.js?v=7"></script>
+<script src="js/profil.js?v=7"></script>
+<script src="js/decks.js?v=7"></script>
 </body>
 </html>

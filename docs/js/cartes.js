@@ -446,8 +446,8 @@
       <table class="price-table"><thead><tr><th scope="col">Joueur</th><th scope="col">Normale</th><th scope="col">Foil</th></tr></thead><tbody>${rows || '<tr><td colspan="3">Aucun profil</td></tr>'}</tbody></table>
       <p class="count">Ta quantité se modifie dans l'onglet Général.</p>
       <h3 class="section-title">Decks qui la jouent</h3>
-      ${decks.length ? `<ul class="deck-list">${decks.map(r => `<li><b>${esc(r.decks.name)}</b> · ${esc(formats[r.decks.format] || r.decks.format)} · ${esc(pseudo(r.decks.author_id)?.pseudo || '?')} · ×${r.quantity} (${esc(zones[r.zone] || r.zone)})</li>`).join('')}</ul>`
-        : '<p class="count">Aucun deck ne contient cette carte pour l\'instant (decks en phase 7).</p>'}`;
+      ${decks.length ? `<ul class="deck-list">${decks.map(r => `<li><a href="#/decks?id=${esc(r.decks.id)}"><b>${esc(r.decks.name)}</b></a> · ${esc(formats[r.decks.format] || r.decks.format)} · ${esc(pseudo(r.decks.author_id)?.pseudo || '?')} · ×${r.quantity} (${esc(zones[r.zone] || r.zone)})</li>`).join('')}</ul>`
+        : '<p class="count">Aucun deck ne contient cette carte pour l\'instant.</p>'}`;
   }
 
   // ---------- Événements ----------
@@ -482,6 +482,7 @@
     else if (b.classList.contains('filter-close') || b.id === 'filterOverlay') closeFilters();
     else if (b.id === 'closeModal' || b.id === 'overlay') closeCard();
   });
+  window.addEventListener('hashchange', closeCard);   // lien vers un deck depuis la fiche
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape') { closeCard(); closeFilters(); }
     if (e.key === 'Tab' && $('#modal').classList.contains('show')) {     // focus gardé dans la fiche

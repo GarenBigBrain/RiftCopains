@@ -195,6 +195,21 @@ def construire(riot, rh, cm_prix, rh_prix, jour):
             "origine": "riot",
             "source": {"riot": c, "rifthunt_printing_id": rhc.get("printing_id") if rhc else None},
         }
+        # Phase 7 : quelques cartes arrivent du flux Riot sans type ni domaine
+        # (15 au 2026-12-06, surtout Radiance). Complément par RiftHunt, sinon
+        # type lu dans le texte d'accessibilité de l'image (« Riftbound Spell: … »).
+        k = cartes[c["id"]]
+        if not k["card_types"]:
+            k["card_types"] = idents(rhc.get("type")) if rhc else []
+            if not k["card_types"]:
+                m = re.match(r"Riftbound (\w+):", str(val(c, "cardImage", "accessibilityText") or ""))
+                if m:
+                    k["card_types"] = [m.group(1).lower()]
+            if k["card_types"]:
+                ecarts[("complement", "type")] += 1
+        if not k["domains"] and rhc and idents(rhc.get("domains")):
+            k["domains"] = idents(rhc.get("domains"))
+            ecarts[("complement", "domaine")] += 1
 
     # --- promos et impressions absentes du flux Riot (RiftHunt)
     doublons = []
