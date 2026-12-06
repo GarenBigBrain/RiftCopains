@@ -1,0 +1,59 @@
+# Rift+ — phase 9 : sauvegarde nocturne des données des joueurs
+# Exporte profils, collections, historique de valeur et decks (scripts/sauvegarde.py)
+# vers le dépôt PRIVÉ GarenBigBrain/RiftCopains-sauvegardes, dossier donnees/.
+# Chaque nuit à 02:47 UTC, avant l'import de 03:17 (qui peut corriger des collections).
+# Un commit seulement si les données ont changé : l'historique Git du dépôt privé
+# garde toutes les versions (restauration : scripts/restaurer_sauvegarde.py).
+# Secrets : SUPABASE_URL, SUPABASE_SECRET_KEY, SAUVEGARDE_TOKEN (jeton GitHub limité
+#   au dépôt privé, droit « Contents : Read and write »).
+# Lancement manuel : onglet Actions > Sauvegarde des données > Run workflow
+name: Sauvegarde des données
+
+on:
+  schedule:
+    - cron: "47 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mise-a-jour
+  cancel-in-progress: false
+
+jobs:
+  sauvegarde:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Export des tables
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python scripts/sauvegarde.py export
+
+      - name: Envoi vers le dépôt privé
+        env:
+          SAUVEGARDE_TOKEN: ${{ secrets.SAUVEGARDE_TOKEN }}
+        run: |
+          if [ -z "$SAUVEGARDE_TOKEN" ]; then echo "::error::Secret SAUVEGARDE_TOKEN absent"; exit 1; fi
+          git clone -q --depth 1 "https://x-access-token:${SAUVEGARDE_TOKEN}@github.com/GarenBigBrain/RiftCopains-sauvegardes.git" prive
+          mkdir -p prive/donnees
+          cp export/*.json prive/donnees/
+          cd prive
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add donnees
+          # resume.json change à chaque fois (date) : on ne commite que si une table a changé
+          if git diff --cached --quiet -- donnees ':!donnees/resume.json'; then
+            echo "Données inchangées : pas de commit"
+          else
+            git commit -q -m "Sauvegarde du $(date -u +%Y-%m-%d)"
+            git push -q
+            echo "Sauvegarde enregistrée"
+          fi
