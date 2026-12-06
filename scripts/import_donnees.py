@@ -300,6 +300,18 @@ def envoyer(table, lignes, conflit, paquet=200):
     log(f"{table} : {len(lignes)} lignes envoyées")
 
 
+def prix_zero_vers_null():
+    """Phase 8 : les prix tendance à 0 déjà en base (avant la correction) deviennent « indisponibles »."""
+    base = os.environ["SUPABASE_URL"].rstrip("/")
+    cle = os.environ["SUPABASE_SECRET_KEY"]
+    req = urllib.request.Request(f"{base}/rest/v1/prices?trend_eur=lte.0", method="PATCH",
+                                 data=json.dumps({"trend_eur": None}).encode(),
+                                 headers={"apikey": cle, "Content-Type": "application/json", "Prefer": "return=representation"})
+    with urllib.request.urlopen(req, timeout=120) as r:
+        n = len(json.loads(r.read() or b"[]"))
+    log(f"prices : {n} prix tendance à 0 passés en « indisponible »")
+
+
 def lire(table, requete, paquet=1000):
     """Lecture paginée d'une table (clé secrète)."""
     base = os.environ["SUPABASE_URL"].rstrip("/")
@@ -380,6 +392,7 @@ def main():
     envoyer("sets", list(sets.values()), "code")
     envoyer("cards", [dict(k, updated_at=datetime.now(timezone.utc).isoformat()) for k in cartes.values()], "id")
     envoyer("prices", prix, "card_id,finish,price_date")
+    prix_zero_vers_null()
     envoyer("collection_value_history", valeurs_collections(prix, jour), "user_id,snapshot_date")
     resume = {"date": jour, "heure_utc": f"{datetime.now(timezone.utc):%H:%M}", "cartes": len(cartes),
               "cartes_riot": orig["riot"], "cartes_rifthunt": orig["rifthunt"], "riot_annoncees": total,
