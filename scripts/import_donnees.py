@@ -16,7 +16,7 @@ Modes :
 Bibliothèque standard Python uniquement. Rien n'est supprimé en base :
 une carte disparue d'une source reste (elle peut être dans une collection).
 """
-import collections, gzip, json, os, re, sys, time, urllib.error, urllib.request
+import collections, gzip, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
@@ -148,6 +148,14 @@ def lire_riot():
     log(f"Riot : {len(cartes)} cartes reçues pour {total} annoncées")
     return list(cartes.values()), total
 
+DOMAINES_CORRIGES = []
+
+def finitions(rh_fin):
+    """Finitions RiftHunt (« normal », « foil ») -> finitions Rift+ ; inconnues = les deux."""
+    f = [{"normal": "normale", "foil": "foil"}[x] for x in ("normal", "foil") if x in (rh_fin or [])]
+    return f or ["normale", "foil"]
+
+
 def construire(riot, rh, cm_prix, rh_prix, jour):
     rh_cartes = rh["cards"]
     par_id = collections.defaultdict(list)
@@ -210,6 +218,14 @@ def construire(riot, rh, cm_prix, rh_prix, jour):
         if not k["domains"] and rhc and idents(rhc.get("domains")):
             k["domains"] = idents(rhc.get("domains"))
             ecarts[("complement", "domaine")] += 1
+        # Phase 8 (choix de Bastien du 2026-12-06) : RiftHunt prioritaire quand les domaines
+        # divergent ; le flux Riot est faux pour une trentaine de cartes de Radiance
+        # (vérifié contre les decklists de tournoi TopDeck.gg).
+        elif rhc and idents(rhc.get("domains")) and sorted(idents(rhc.get("domains"))) != sorted(k["domains"]):
+            DOMAINES_CORRIGES.append(f"{k['id']} {k['name_en']} : Riot {k['domains']} -> RiftHunt {idents(rhc.get('domains'))}")
+            k["domains"] = idents(rhc.get("domains"))
+            ecarts[("remplacement", "domaine")] += 1
+        k["finishes"] = finitions(rhc.get("finishes") if rhc else None)
 
     # --- promos et impressions absentes du flux Riot (RiftHunt)
     doublons = []
@@ -244,6 +260,7 @@ def construire(riot, rh, cm_prix, rh_prix, jour):
             "tags": [str(t) for t in liste(c.get("tags"))],
             "variant": variante_rh(c, nid),
             "cardmarket_id": entier(c.get("cardmarketId")),
+            "finishes": finitions(c.get("finishes")),
             "origine": "rifthunt",
             "source": {"rifthunt": c},
         }
@@ -270,6 +287,8 @@ def construire(riot, rh, cm_prix, rh_prix, jour):
     for cid, k in cartes.items():
         r = cm.get(k["cardmarket_id"])
         for fin, cle, cle_usd in (("normale", "trend", "normal"), ("foil", "trend-foil", "foil")):
+            if fin not in k["finishes"]:
+                continue        # Phase 8 : pas de prix pour une finition qui n'existe pas
             eur = r.get(cle) if r else None
             # Phase 8 : un prix tendance à 0 dans le fichier Cardmarket signifie « pas de tendance »
             # (aucune vente récente), pas une carte gratuite -> traité comme prix indisponible
@@ -310,6 +329,53 @@ def prix_zero_vers_null():
     with urllib.request.urlopen(req, timeout=120) as r:
         n = len(json.loads(r.read() or b"[]"))
     log(f"prices : {n} prix tendance à 0 passés en « indisponible »")
+
+
+def requete(methode, chemin, corps=None, prefer="return=minimal"):
+    base = os.environ["SUPABASE_URL"].rstrip("/")
+    cle = os.environ["SUPABASE_SECRET_KEY"]
+    req = urllib.request.Request(f"{base}/rest/v1/{chemin}", method=methode,
+                                 data=json.dumps(corps).encode() if corps is not None else None,
+                                 headers={"apikey": cle, "Content-Type": "application/json", "Prefer": prefer})
+    try:
+        with urllib.request.urlopen(req, timeout=120) as r:
+            b = r.read()
+            return json.loads(b) if b else None
+    except urllib.error.HTTPError as e:
+        raise SystemExit(f"Supabase a refusé {methode} {chemin[:80]} ({e.code}) : {e.read().decode()[:500]}")
+
+
+def nettoyer_finitions(cartes):
+    """Phase 8 : supprime les prix des finitions qui n'existent pas, et bascule les quantités
+    saisies dans une finition inexistante vers la finition qui existe (choix de Bastien du 2026-12-06)."""
+    absentes = collections.defaultdict(list)
+    for k in cartes.values():
+        for f in ("normale", "foil"):
+            if f not in k["finishes"]:
+                absentes[f].append(k["id"])
+    n = 0
+    for f, ids in absentes.items():
+        for i in range(0, len(ids), 80):
+            lot = ",".join(urllib.parse.quote(x, safe="") for x in ids[i:i + 80])
+            n += len(requete("DELETE", f"prices?finish=eq.{f}&card_id=in.({lot})", prefer="return=representation") or [])
+    log(f"prices : {n} lignes de finitions inexistantes supprimées")
+    lignes = lire("collection", "select=user_id,card_id,finish,quantity&order=user_id,card_id,finish")
+    qte = {(r["user_id"], r["card_id"], r["finish"]): r["quantity"] for r in lignes}
+    basculees = []
+    for (u, cid, f), q in list(qte.items()):
+        k = cartes.get(cid)
+        if not k or f in k["finishes"]:
+            continue
+        cible = k["finishes"][0]
+        total = qte.get((u, cid, cible), 0) + q
+        requete("POST", "collection?on_conflict=user_id,card_id,finish",
+                [{"user_id": u, "card_id": cid, "finish": cible, "quantity": total}],
+                prefer="resolution=merge-duplicates,return=minimal")
+        requete("DELETE", f"collection?user_id=eq.{u}&card_id=eq.{urllib.parse.quote(cid, safe='')}&finish=eq.{f}")
+        qte[(u, cid, cible)] = total
+        del qte[(u, cid, f)]
+        basculees.append(f"{cid} ×{q} {f} -> {cible}")
+    log(f"collection : {len(basculees)} saisies basculées vers la finition existante" + (" : " + ", ".join(basculees) if basculees else ""))
 
 
 def lire(table, requete, paquet=1000):
@@ -375,6 +441,8 @@ def main():
         raise SystemExit(f"Flux Riot anormal ({len(riot)} cartes) : import annulé, la base garde ses données.")
 
     sets, cartes, prix, ecarts, doublons = construire(riot, rh, cm_prix, rh_prix, jour)
+    log(f"Domaines remplacés par ceux de RiftHunt : {len(DOMAINES_CORRIGES)}" + "".join(f"\n  - {x}" for x in DOMAINES_CORRIGES))
+    log(f"Finitions : {dict(collections.Counter('+'.join(k['finishes']) for k in cartes.values()))}")
     orig = collections.Counter(k["origine"] for k in cartes.values())
     log(f"Sets : {len(sets)} ; cartes : {len(cartes)} ({orig['riot']} Riot, {orig['rifthunt']} RiftHunt) ; "
         f"lignes de prix du {jour} : {len(prix)}")
@@ -392,6 +460,7 @@ def main():
     envoyer("sets", list(sets.values()), "code")
     envoyer("cards", [dict(k, updated_at=datetime.now(timezone.utc).isoformat()) for k in cartes.values()], "id")
     envoyer("prices", prix, "card_id,finish,price_date")
+    nettoyer_finitions(cartes)
     prix_zero_vers_null()
     envoyer("collection_value_history", valeurs_collections(prix, jour), "user_id,snapshot_date")
     resume = {"date": jour, "heure_utc": f"{datetime.now(timezone.utc):%H:%M}", "cartes": len(cartes),

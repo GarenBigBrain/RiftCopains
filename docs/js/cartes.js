@@ -96,7 +96,7 @@
   async function load() {
     const [sets, cards, last, owned, profiles] = await Promise.all([
       all(() => sb.from('sets').select('code,name_fr,release_date,origine').order('code')),
-      all(() => sb.from('cards').select('id,set_code,collector_number,public_code,name_en,subtitle,card_types,super_types,domains,energy,power,might,rarity,text_en,image_url,variant,cardmarket_id,tags,origine').order('id')),
+      all(() => sb.from('cards').select('id,set_code,collector_number,public_code,name_en,subtitle,card_types,super_types,domains,energy,power,might,rarity,text_en,image_url,variant,cardmarket_id,tags,origine,finishes').order('id')),
       sb.from('prices').select('price_date').order('price_date', { ascending: false }).limit(1),
       readCollection(),
       sb.from('profiles').select('id,pseudo,couleur,created_at').order('created_at'),
@@ -342,6 +342,7 @@
       ${others.length ? `<h3 class="section-title">Autres versions (${others.length})</h3><div class="versions">${others.map(o =>
         `<button type="button" class="version" data-card="${esc(o.id)}"><div class="art">${o.image_url ? `<img src="${esc(thumb(o.image_url))}" data-full="${esc(o.image_url)}" alt="" loading="lazy" onerror="riftImgFallback(this)" onload="riftImgLoaded(this)">` : ''}</div><span>${esc(LIB.variantes[o.variant])}</span><small>${esc(o.public_code || o.id)} · ${euro(o.price)}</small></button>`).join('')}</div>` : ''}`;
   }
+  const fins = c => (c.finishes && c.finishes.length ? c.finishes : ['normale', 'foil']);
   function myQtyBlock(c) {
     const step = f => {
       const n = qtyOf(uid(), c.id, f), p = c.prices[f]?.trend_eur;
@@ -350,7 +351,8 @@
         <output aria-live="polite" aria-label="Exemplaires ${LIB.finitions[f].toLowerCase()}">${n}</output>
         <button type="button" class="step" data-step="1" data-finish="${f}" aria-label="Ajouter un exemplaire ${LIB.finitions[f].toLowerCase()}">+</button></span></div>`;
     };
-    return `<div class="my-qty"><div class="my-qty-head">Ma collection</div>${step('normale')}${step('foil')}</div>`;
+    // Phase 8 : seules les finitions qui existent pour la carte (RiftHunt) sont proposées
+    return `<div class="my-qty"><div class="my-qty-head">Ma collection</div>${fins(c).map(step).join('')}</div>`;
   }
 
   // Saisie : affichage immédiat, écriture groupée 500 ms après le dernier clic.
@@ -398,7 +400,7 @@
       || `https://www.cardmarket.com/fr/Riftbound/Products/Search?searchString=${encodeURIComponent(baseName(c.name_en))}`;
     const line = f => `<tr><th scope="row">${LIB.finitions[f]}</th><td>${p[f]?.trend_eur != null ? euro(p[f].trend_eur) : '—'}</td><td>${p[f]?.tcg_usd != null ? usd(p[f].tcg_usd) : '—'}</td></tr>`;
     return `<table class="price-table"><thead><tr><th></th><th scope="col">Cardmarket (tendance)</th><th scope="col">TCGplayer</th></tr></thead>
-      <tbody>${line('normale')}${line('foil')}</tbody></table>
+      <tbody>${fins(c).map(line).join('')}</tbody></table>
       <p class="count">Prix du ${dateFr(S.priceDate)}. Mise à jour chaque nuit.${c.cardmarket_id ? '' : ' Pas de produit Cardmarket connu pour cette carte : le bouton lance une recherche.'}</p>
       <a class="primary" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Voir sur Cardmarket ${svg('<path d="M4 12h16m-6-6 6 6-6 6"/>')}</a>
       <h3 class="section-title">Historique du prix tendance</h3><div id="history"><p class="count">Chargement…</p></div>`;

@@ -127,7 +127,7 @@ h1{font-size:var(--fs-h1);line-height:1.05;font-weight:600;letter-spacing:-.055e
 /* ---------- Fiche carte ---------- */
 .overlay{position:fixed;inset:0;background:var(--overlay-modal);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);z-index:40;visibility:hidden;opacity:0;pointer-events:none;transition:opacity .35s,visibility .35s}
 .overlay.show{visibility:visible;opacity:1;pointer-events:auto}
-.modal{position:fixed;z-index:45;left:50%;top:50%;width:min(760px,calc(100% - 28px));max-height:90vh;overflow:auto;border-radius:var(--r-modal);padding:25px;border:1px solid var(--line);background-color:var(--panel);background-image:var(--glass-sheen);backdrop-filter:var(--panel-blur);-webkit-backdrop-filter:var(--panel-blur);box-shadow:var(--glass-shadow);opacity:0;visibility:hidden;transform:translate(-50%,-46%) scale(.91);transition:opacity .4s,transform var(--modal-transition),visibility .4s}
+.modal{position:fixed;z-index:45;left:50%;top:50%;width:min(1040px,calc(100% - 28px));max-height:92vh;overflow:auto;border-radius:var(--r-modal);padding:25px;border:1px solid var(--line);background-color:var(--panel);background-image:var(--glass-sheen);backdrop-filter:var(--panel-blur);-webkit-backdrop-filter:var(--panel-blur);box-shadow:var(--glass-shadow);opacity:0;visibility:hidden;transform:translate(-50%,-46%) scale(.91);transition:opacity .4s,transform var(--modal-transition),visibility .4s}
 .modal.show{visibility:visible;opacity:1;transform:translate(-50%,-50%) scale(1)}
 .modal-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:12px}
 .modal-top h2{font-size:var(--fs-modal-title);margin:0;letter-spacing:-.5px}
@@ -135,7 +135,9 @@ h1{font-size:var(--fs-h1);line-height:1.05;font-weight:600;letter-spacing:-.055e
 .tabs{display:flex;gap:4px;padding:4px;border-radius:var(--r-tile);background:var(--field);margin-bottom:18px;width:max-content;max-width:100%;overflow:auto}
 .tabs button{background:none;padding:8px 14px;border-radius:20px;font-size:12px;font-weight:500;color:var(--muted);white-space:nowrap}
 .tabs button[aria-selected=true]{background:var(--hover);color:var(--text);box-shadow:inset 0 1px 1px var(--spec)}
-.modal-body{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr);gap:23px;align-items:start}
+/* Phase 8 (demande de Bastien) : image de la fiche agrandie, 260 -> 420 px */
+.modal-body{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:26px;align-items:start}
+.modal-body>.art.big{position:sticky;top:0}
 .art.big{width:100%;transform:none;border-radius:14px}
 .details{display:grid;gap:4px;align-content:start}
 .detail-row{border-bottom:1px solid var(--line);padding:8px 0;display:flex;justify-content:space-between;gap:12px;font-size:12px}
@@ -428,7 +430,8 @@ h1{font-size:var(--fs-h1);line-height:1.05;font-weight:600;letter-spacing:-.055e
   .card-desc{font-size:11px}
   .modal{padding:18px;max-height:calc(100vh - 24px);width:calc(100% - 20px)}
   .modal-body{grid-template-columns:1fr;gap:15px}
-  .art.big{max-width:280px;justify-self:center}
+  .art.big{max-width:420px;justify-self:center}
+  .modal-body>.art.big{position:static}
   .modal-top h2{font-size:17px}
   .field input,.minmax select,.minmax input,.kw-search{font-size:16px}
   .wrap{padding:86px 15px 115px}
