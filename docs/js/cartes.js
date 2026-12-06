@@ -23,7 +23,7 @@
     return url;
   }
   window.riftImgFallback = img => { if (img.dataset.full && img.src !== img.dataset.full) { img.src = img.dataset.full; } else { img.closest('.art')?.classList.add('noimg'); img.remove(); } };
-  window.riftImgLoaded = img => { if (img.naturalWidth > img.naturalHeight) img.closest('.art')?.classList.add('landscape'); };
+  window.riftImgLoaded = img => { const a = img.closest('.art'); if (!a) return; a.classList.add('has-img'); if (img.naturalWidth > img.naturalHeight) a.classList.add('landscape'); };
 
   // Texte de carte : HTML d'origine nettoyé (liste blanche), symboles et mots-clés mis en forme.
   const SYM = {
