@@ -1,4 +1,4 @@
-// Rift+ — socle : connexion, navigation, thème.
+// Rift+ — socle : connexion, navigation, thème, profil du joueur connecté.
 (() => {
   const $ = (s, r = document) => r.querySelector(s);
   const cfg = window.RIFT_CONFIG;
@@ -6,17 +6,32 @@
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
   });
 
-  const RIFT = (window.RIFT = { sb, session: null, pages: {}, $ });
+  const RIFT = (window.RIFT = { sb, session: null, profile: null, pages: {}, $ });
 
-  // ---------- Thème ----------
+  // ---------- Événements internes (ex. « collection » après une saisie) ----------
+  const listeners = {};
+  RIFT.on = (name, fn) => (listeners[name] ||= []).push(fn);
+  RIFT.emit = (name, data) => (listeners[name] || []).forEach(fn => fn(data));
+
+  // ---------- Thème (enregistré dans le profil, copie locale pour l'affichage immédiat) ----------
   const theme = () => document.documentElement.dataset.theme;
-  function setTheme(t) {
+  function applyTheme(t) {
     document.documentElement.dataset.theme = t;
     try { localStorage.setItem('rift-theme', t); } catch (e) {}
     document.querySelectorAll('.theme-toggle use').forEach(u => u.setAttribute('href', t === 'dark' ? '#ico-moon' : '#ico-sun'));
   }
-  setTheme(theme() === 'light' ? 'light' : 'dark');
-  document.addEventListener('click', e => { if (e.target.closest('.theme-toggle')) setTheme(theme() === 'dark' ? 'light' : 'dark'); });
+  const toDb = t => (t === 'light' ? 'clair' : 'sombre');
+  const fromDb = t => (t === 'clair' ? 'light' : 'dark');
+  RIFT.setTheme = async (t) => {
+    applyTheme(t);
+    RIFT.emit('theme', t);
+    if (!RIFT.profile || RIFT.profile.theme === toDb(t)) return;
+    const { error } = await sb.from('profiles').update({ theme: toDb(t) }).eq('id', RIFT.profile.id);
+    if (error) { RIFT.toast('Thème non enregistré dans ton profil : ' + error.message); return; }
+    RIFT.profile.theme = toDb(t);
+  };
+  applyTheme(theme() === 'light' ? 'light' : 'dark');
+  document.addEventListener('click', e => { if (e.target.closest('.theme-toggle')) RIFT.setTheme(theme() === 'dark' ? 'light' : 'dark'); });
 
   // ---------- Message bref ----------
   let toastTimer;
@@ -25,9 +40,28 @@
     clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 4000);
   };
 
-  // ---------- Navigation (#/cartes, #/connexion) ----------
+  // ---------- Profil du joueur connecté ----------
+  RIFT.showProfileButton = () => {
+    const p = RIFT.profile;
+    document.querySelectorAll('.profile-btn').forEach(b => {
+      b.style.setProperty('--player', p?.couleur || 'var(--line)');
+      const label = p ? `Profil de ${p.pseudo}` : 'Profil';
+      b.setAttribute('aria-label', label); if (b.dataset.tip) b.dataset.tip = label;
+    });
+  };
+  async function loadProfile() {
+    const { data, error } = await sb.from('profiles').select('id,pseudo,couleur,theme').eq('id', RIFT.session.user.id).maybeSingle();
+    if (error || !data) { RIFT.toast('Profil illisible' + (error ? ' : ' + error.message : '')); return; }
+    RIFT.profile = data;
+    applyTheme(fromDb(data.theme));
+    RIFT.showProfileButton();
+  }
+
+  // ---------- Navigation (#/cartes, #/collection, #/profil, #/connexion) ----------
+  const routeName = () => (location.hash.replace(/^#\/?/, '').split('?')[0]) || 'cartes';
+  RIFT.params = () => new URLSearchParams(location.hash.split('?')[1] || '');
   function route() {
-    const r = (location.hash.replace(/^#\/?/, '').split('?')[0]) || 'cartes';
+    const r = routeName();
     return RIFT.session ? (r === 'connexion' ? 'cartes' : r) : 'connexion';
   }
   function render() {
@@ -65,17 +99,19 @@
     $('#loginPass').value = '';
   });
 
-  async function logout() { await sb.auth.signOut(); location.hash = '#/connexion'; }
-  $('#logout').addEventListener('click', logout);
-  $('#logoutMobile').addEventListener('click', logout);
+  RIFT.logout = async () => { await sb.auth.signOut(); location.hash = '#/connexion'; };
 
   sb.auth.onAuthStateChange((event, session) => {
     const before = !!RIFT.session;
     RIFT.session = session;
-    if (!session && RIFT.pages.cartes) RIFT.pages.cartes.reset();
+    if (!session) {
+      RIFT.profile = null; RIFT.showProfileButton();
+      Object.values(RIFT.pages).forEach(p => p.reset?.());
+    }
     if (before !== !!session || event === 'INITIAL_SESSION') {
       // Différé : pas d'appel Supabase à l'intérieur du rappel d'authentification
-      setTimeout(() => {
+      setTimeout(async () => {
+        if (session) await loadProfile();
         if (session && location.hash.startsWith('#/connexion')) location.hash = '#/cartes';
         else render();
       }, 0);

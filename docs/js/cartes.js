@@ -1,4 +1,4 @@
-// Rift+ — page Cartes : grille, recherche, 11 filtres, fiche carte.
+// Rift+ — page Cartes : grille, recherche, 11 filtres, fiche carte (avec saisie de sa collection).
 (() => {
   const { sb, $ } = window.RIFT;
   const LIB = window.LIB;
@@ -65,7 +65,23 @@
   const keywordsOf = txt => [...new Set([...String(txt).matchAll(/\[([A-Za-z][A-Za-z' \-]*?)(?: \d+)?\]/g)].map(m => m[1].trim()))];
 
   // ---------- Données ----------
-  const S = { loaded: false, loading: null, cards: [], byId: {}, sets: {}, priceDate: null, owned: {}, profiles: [], result: [], shown: 0, keywords: [], current: null };
+  const S = { loaded: false, loading: null, cards: [], byId: {}, sets: {}, priceDate: null, owned: {}, col: {}, profiles: [], result: [], shown: 0, keywords: [], current: null };
+  const uid = () => window.RIFT.session.user.id;
+  const pending = {};                    // saisies pas encore écrites : 'carte|finition' -> quantité
+
+  // Collection de tous les joueurs : S.col[joueur][carte] = { normale, foil } ; S.owned = mes totaux par carte.
+  function setCollection(rows) {
+    S.col = {};
+    for (const r of rows) ((S.col[r.user_id] ||= {})[r.card_id] ||= { normale: 0, foil: 0 })[r.finish] = r.quantity;
+    for (const [k, n] of Object.entries(pending)) { const [id, f] = k.split('|'); ((S.col[uid()] ||= {})[id] ||= { normale: 0, foil: 0 })[f] = n; }
+    computeOwned();
+  }
+  function computeOwned() {
+    S.owned = {};
+    for (const [id, q] of Object.entries(S.col[uid()] || {})) if (q.normale + q.foil) S.owned[id] = q.normale + q.foil;
+  }
+  const qtyOf = (user, id, f) => S.col[user]?.[id]?.[f] || 0;
+  const readCollection = () => all(() => sb.from('collection').select('user_id,card_id,finish,quantity').order('user_id').order('card_id').order('finish'));
 
   async function all(query) {          // lecture complète, par paquets de 1000 lignes
     const out = [];
@@ -78,23 +94,22 @@
   }
 
   async function load() {
-    const uid = window.RIFT.session.user.id;
     const [sets, cards, last, owned, profiles] = await Promise.all([
       all(() => sb.from('sets').select('code,name_fr,release_date,origine').order('code')),
       all(() => sb.from('cards').select('id,set_code,collector_number,public_code,name_en,subtitle,card_types,super_types,domains,energy,power,might,rarity,text_en,image_url,variant,cardmarket_id,tags,origine').order('id')),
       sb.from('prices').select('price_date').order('price_date', { ascending: false }).limit(1),
-      all(() => sb.from('collection').select('card_id,finish,quantity').eq('user_id', uid)),
-      sb.from('profiles').select('id,pseudo,couleur').order('pseudo'),
+      readCollection(),
+      sb.from('profiles').select('id,pseudo,couleur,created_at').order('created_at'),
     ]);
     if (last.error) throw last.error;
+    if (profiles.error) throw profiles.error;
     S.priceDate = last.data[0]?.price_date || null;
     const prices = S.priceDate ? await all(() => sb.from('prices').select('card_id,finish,trend_eur,tcg_usd,cardmarket_url').eq('price_date', S.priceDate).order('card_id')) : [];
     S.profiles = profiles.data || [];
     S.sets = Object.fromEntries(sets.map(s => [s.code, s]));
     const pr = {};
     for (const p of prices) (pr[p.card_id] ||= {})[p.finish] = p;
-    S.owned = {};
-    for (const o of owned) S.owned[o.card_id] = (S.owned[o.card_id] || 0) + o.quantity;
+    setCollection(owned);
     const kw = new Map();
     S.cards = cards.map(c => {
       const txt = plainText(c.text_en);
@@ -309,6 +324,7 @@
     return `<div class="modal-body">
       <div class="art big${c.image_url ? '' : ' noimg'}">${c.image_url ? `<img src="${esc(c.image_url)}" alt="${esc(c.name_en)}" onerror="riftImgFallback(this)" onload="riftImgLoaded(this)">` : ''}<div class="art-mark">${svg('<rect x="3" y="3" width="18" height="18" rx="3"/>')}<span>Image indisponible</span></div></div>
       <div class="details">
+        ${myQtyBlock(c)}
         ${c.text_en ? `<div class="card-text">${cardText(c.text_en)}</div>` : ''}
         ${row('Extension', `${esc(c.setName)} (${esc(c.set_code)})`)}
         ${row('Numéro', esc(c.public_code || c.id))}
@@ -326,6 +342,57 @@
       ${others.length ? `<h3 class="section-title">Autres versions (${others.length})</h3><div class="versions">${others.map(o =>
         `<button type="button" class="version" data-card="${esc(o.id)}"><div class="art">${o.image_url ? `<img src="${esc(thumb(o.image_url))}" data-full="${esc(o.image_url)}" alt="" loading="lazy" onerror="riftImgFallback(this)" onload="riftImgLoaded(this)">` : ''}</div><span>${esc(LIB.variantes[o.variant])}</span><small>${esc(o.public_code || o.id)} · ${euro(o.price)}</small></button>`).join('')}</div>` : ''}`;
   }
+  function myQtyBlock(c) {
+    const step = f => {
+      const n = qtyOf(uid(), c.id, f), p = c.prices[f]?.trend_eur;
+      return `<div class="qty-row" data-finish="${f}"><span class="qty-label">${LIB.finitions[f]}<small>${p != null ? euro(p) : 'prix indisponible'}</small></span>
+        <span class="stepper"><button type="button" class="step" data-step="-1" data-finish="${f}" aria-label="Retirer un exemplaire ${LIB.finitions[f].toLowerCase()}"${n ? '' : ' disabled'}>−</button>
+        <output aria-live="polite" aria-label="Exemplaires ${LIB.finitions[f].toLowerCase()}">${n}</output>
+        <button type="button" class="step" data-step="1" data-finish="${f}" aria-label="Ajouter un exemplaire ${LIB.finitions[f].toLowerCase()}">+</button></span></div>`;
+    };
+    return `<div class="my-qty"><div class="my-qty-head">Ma collection</div>${step('normale')}${step('foil')}</div>`;
+  }
+
+  // Saisie : affichage immédiat, écriture groupée 500 ms après le dernier clic.
+  const timers = {};
+  function changeQty(id, f, delta) {
+    const me = uid(), q = ((S.col[me] ||= {})[id] ||= { normale: 0, foil: 0 });
+    const n = Math.max(0, Math.min(999, q[f] + delta));
+    if (n === q[f]) return;
+    q[f] = n; pending[id + '|' + f] = n;
+    computeOwned(); refreshQty(id);
+    clearTimeout(timers[id + '|' + f]);
+    timers[id + '|' + f] = setTimeout(() => saveQty(id, f), 500);
+  }
+  async function saveQty(id, f) {
+    const key = id + '|' + f, n = pending[key];
+    if (n == null) return;
+    const me = uid();
+    const { error } = n > 0
+      ? await sb.from('collection').upsert({ user_id: me, card_id: id, finish: f, quantity: n, updated_at: new Date().toISOString() }, { onConflict: 'user_id,card_id,finish' })
+      : await sb.from('collection').delete().eq('user_id', me).eq('card_id', id).eq('finish', f);
+    if (pending[key] !== n) return;            // une saisie plus récente suivra
+    delete pending[key];
+    if (error) {
+      console.error(error);
+      window.RIFT.toast('Quantité non enregistrée : ' + error.message);
+      try { setCollection(await readCollection()); } catch (e) {}
+      refreshQty(id);
+    }
+  }
+  // Mise à jour de la fiche ouverte, de la vignette de la grille et des autres pages
+  function refreshQty(id) {
+    const c = S.byId[id];
+    if (S.current === c && tab === 'general') {
+      const blk = document.querySelector('#modalBody .my-qty');
+      if (blk) blk.outerHTML = myQtyBlock(c);
+    }
+    document.querySelectorAll(`#cardGrid [data-card="${CSS.escape(id)}"] .qty`).forEach(el => {
+      const n = S.owned[id] || 0; el.textContent = '×' + n; el.classList.toggle('zero', !n);
+    });
+    window.RIFT.emit?.('collection');
+  }
+
   function tabMarche(c) {
     const p = c.prices, url = p.normale?.cardmarket_url || p.foil?.cardmarket_url
       || `https://www.cardmarket.com/fr/Riftbound/Products/Search?searchString=${encodeURIComponent(baseName(c.name_en))}`;
@@ -369,7 +436,7 @@
     const pseudo = id => S.profiles.find(p => p.id === id);
     const rows = S.profiles.map(p => {
       const mine = col.data.filter(r => r.user_id === p.id);
-      const n = f => mine.filter(r => r.finish === f).reduce((a, r) => a + r.quantity, 0);
+      const n = f => p.id === uid() ? qtyOf(p.id, c.id, f) : mine.filter(r => r.finish === f).reduce((a, r) => a + r.quantity, 0);
       return `<tr><th scope="row"><i class="dot" style="--d:${esc(p.couleur)}"></i>${esc(p.pseudo)}</th><td>${n('normale')}</td><td>${n('foil')}</td></tr>`;
     }).join('');
     const formats = { construit: 'Construit', '2v2': '2v2', multijoueur: 'Multijoueur' };
@@ -377,7 +444,7 @@
     const decks = dk.data.filter(r => r.decks);
     $('#modalBody').innerHTML = `<h3 class="section-title">Exemplaires possédés</h3>
       <table class="price-table"><thead><tr><th scope="col">Joueur</th><th scope="col">Normale</th><th scope="col">Foil</th></tr></thead><tbody>${rows || '<tr><td colspan="3">Aucun profil</td></tr>'}</tbody></table>
-      <p class="count">La saisie de la collection arrive en phase 6.</p>
+      <p class="count">Ta quantité se modifie dans l'onglet Général.</p>
       <h3 class="section-title">Decks qui la jouent</h3>
       ${decks.length ? `<ul class="deck-list">${decks.map(r => `<li><b>${esc(r.decks.name)}</b> · ${esc(formats[r.decks.format] || r.decks.format)} · ${esc(pseudo(r.decks.author_id)?.pseudo || '?')} · ×${r.quantity} (${esc(zones[r.zone] || r.zone)})</li>`).join('')}</ul>`
         : '<p class="count">Aucun deck ne contient cette carte pour l\'instant (decks en phase 7).</p>'}`;
@@ -407,6 +474,7 @@
     if (b.dataset.domain) { const d = b.dataset.domain; F.domains.has(d) ? F.domains.delete(d) : F.domains.add(d); b.setAttribute('aria-pressed', F.domains.has(d)); apply(); }
     else if (b.dataset.kw) { const k = b.dataset.kw; F.keywords.has(k) ? F.keywords.delete(k) : F.keywords.add(k); b.setAttribute('aria-pressed', F.keywords.has(k)); apply(); }
     else if (b.dataset.chip) { chipList[+b.dataset.chip]?.undo(); syncFilterInputs(); apply(); }
+    else if (b.dataset.step) { if (S.current) changeQty(S.current.id, b.dataset.finish, +b.dataset.step); }
     else if (b.dataset.card) openCard(b.dataset.card);
     else if (b.dataset.tab) { tab = b.dataset.tab; renderTab(); }
     else if (b.id === 'reset') { resetFilters(); syncFilterInputs(); apply(); }
@@ -455,6 +523,15 @@
       }).finally(() => { S.loading = null; });
       return S.loading;
     },
-    reset() { S.loaded = false; S.cards = []; $('#cardGrid').innerHTML = ''; closeCard(); },
+    reset() { S.loaded = false; S.cards = []; S.col = {}; S.owned = {}; $('#cardGrid').innerHTML = ''; closeCard(); },
+  };
+
+  // Outils et données partagés avec les pages Collection et Profil
+  window.RIFT.cartes = {
+    S, esc, euro, thumb, svg, dateFr, domColor, qtyOf, uid, SORTS,
+    ensure: () => window.RIFT.pages.cartes.show(),
+    async refreshCollection() { setCollection(await readCollection()); },
+    setProfile(p) { const i = S.profiles.findIndex(x => x.id === p.id); if (i >= 0) Object.assign(S.profiles[i], p); },
+    refreshGridQty() { document.querySelectorAll('#cardGrid .card[data-card]').forEach(el => { const n = S.owned[el.dataset.card] || 0, q = el.querySelector('.qty'); if (q) { q.textContent = '×' + n; q.classList.toggle('zero', !n); } }); },
   };
 })();

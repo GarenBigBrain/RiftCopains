@@ -174,6 +174,89 @@ h1{font-size:var(--fs-h1);line-height:1.05;font-weight:600;letter-spacing:-.055e
 .legend .lg.foil:before{border-top:2px dashed var(--dom-bleu)}
 .deck-list{margin:0;padding-left:18px;font-size:12px;line-height:1.8}
 
+/* ---------- Profil dans la barre (correction 2 de rift-tokens.css) ---------- */
+.profile-btn{color:var(--profile-icon);--profile-ring:0 0 0 2px var(--player,var(--line))} /* redéfini ici : --player est posé sur le bouton */
+.profile-btn svg{border-radius:50%;box-shadow:var(--profile-ring);padding:2px;width:25px;height:25px}
+
+/* ---------- Pages Collection et Profil (prototype V8, sections V4 et V7) ---------- */
+.wrap{max-width:1450px;margin:auto;padding:108px 34px 60px}
+.wrap.narrow{max-width:1180px}
+.col-person{min-width:130px}
+.col-person select{max-width:190px}
+.col-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:24px}
+.col-tabs button,.col-views button{background:var(--field);border:1px solid var(--line);border-radius:var(--r-tile);padding:12px 18px;font-size:13px}
+.col-tabs button[aria-selected=true],.col-views button[aria-pressed=true]{background:var(--accent);color:var(--onaccent);border-color:transparent}
+.col-views{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px}
+.col-views button{padding:8px 14px;font-size:12px}
+.col-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-bottom:18px}
+.col-panel{padding:22px;border-radius:var(--r-panel);min-width:0}
+.col-panel h2{font-size:var(--fs-panel-title);margin:0 0 16px;letter-spacing:-.03em;display:flex;align-items:center;gap:8px}
+.col-kpis strong{display:block;font-size:var(--fs-kpi);letter-spacing:-.05em;margin:10px 0;font-variant-numeric:tabular-nums}
+.col-kpis small,.col-muted{color:var(--muted);font-size:12px;display:block;line-height:1.45}
+.col-pair{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:18px 0}
+.col-bar{margin:12px 0}
+.col-line{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 6px;font-size:13px}
+.col-line small{color:var(--muted);font-size:10px;margin-left:4px}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--muted);font-size:12px}
+.col-track{height:8px;background:var(--field);border-radius:10px;overflow:hidden}
+.col-track i{height:100%;display:block;background:var(--accent);border-radius:10px;min-width:2px}
+.col-entry{display:flex;gap:12px;align-items:center;border-bottom:1px solid var(--line);padding:9px 0}
+.col-entry:last-of-type{border-bottom:0}
+.col-entry .num{color:var(--text);font-weight:600;font-size:13px}
+.col-entry-name{flex:1;min-width:0;display:grid;gap:2px}
+.col-entry-name b{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.col-entry-name small{font-size:11px;color:var(--muted)}
+.col-smallart{width:38px;flex:none;background:none;padding:0}
+.col-smallart .art{transform:none;border-radius:6px}
+.col-comparison{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.col-see{margin-top:14px;height:40px}
+.who{display:inline-flex;align-items:center;gap:7px;min-width:0}
+.who .dot{width:9px;height:9px}
+.col-grid{--cols:6}
+.card-stats .qty small{font-size:9px;color:var(--muted);font-weight:500}
+.more-wrap{display:flex;justify-content:center;margin-top:24px}
+.col-panel a{color:var(--accent)}
+
+/* Saisie dans la fiche carte */
+.my-qty{border:1px solid var(--line);background:var(--field);border-radius:14px;padding:10px 12px;margin-bottom:8px}
+.my-qty-head{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+.qty-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:5px 0}
+.qty-label{display:grid;font-size:13px;font-weight:600}
+.qty-label small{font-weight:400;font-size:11px;color:var(--muted)}
+.stepper{display:inline-flex;align-items:center;gap:6px}
+.stepper output{min-width:30px;text-align:center;font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
+.step{width:38px;height:38px;border-radius:12px;background:var(--hover);border:1px solid var(--line);font-size:18px;line-height:1;display:grid;place-items:center}
+.step:not(:disabled):hover{border-color:var(--accent)}
+.step:not(:disabled):active{transform:scale(.94)}
+
+/* Profil */
+.profile-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
+.profile-hero{display:flex;align-items:center;gap:18px;margin-bottom:20px;min-width:0}
+.profile-hero b{display:block;font-size:17px;margin-bottom:3px;overflow-wrap:anywhere}
+.profile-avatar{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;background:var(--field);border:2px solid var(--player,var(--accent));flex-shrink:0;color:var(--text)}
+.profile-avatar svg{width:28px;height:28px}
+.profile-form{display:grid;gap:14px}
+.swatches{border:0;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:10px}
+.swatches legend{font-size:12px;color:var(--muted);font-weight:500;margin-bottom:8px;padding:0}
+.swatch{width:34px;height:34px;border-radius:50%;background:var(--sw);border:2px solid var(--line);position:relative;cursor:pointer;display:grid;place-items:center}
+.swatch input[type=radio]{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.swatch:has(input[type=radio]:checked){box-shadow:0 0 0 3px var(--body-bg),0 0 0 5px var(--text)}
+.swatch:has(input[type=radio]:focus-visible){outline:2px solid var(--accent);outline-offset:6px}
+.swatch.custom{background:conic-gradient(#f17d82,#eed787,#81d4a0,#8ebcfb,#c6a5ff,#f17d82)}
+.swatch.custom:has(input[type=radio]:checked){background:var(--sw)}
+.swatch input[type=color]{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.profile-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 0;border-bottom:1px solid var(--line)}
+.profile-row:last-child{border-bottom:0}
+.profile-row b{font-size:13px}
+.profile-row small{display:block;color:var(--muted);margin-top:5px;line-height:1.45;font-size:12px}
+.profile-row .pill{height:42px;flex:none}
+.profile-row .pill svg{width:17px;height:17px}
+.seg{display:flex;gap:4px;padding:4px;border-radius:var(--r-tile);background:var(--field);flex:none}
+.seg button{background:none;padding:8px 14px;border-radius:20px;font-size:12px;color:var(--muted)}
+.seg button[aria-pressed=true]{background:var(--hover);color:var(--text);box-shadow:inset 0 1px 1px var(--spec)}
+.col-panel h2.mt{margin-top:26px}
+
 /* ---------- Message bref ---------- */
 .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:80;padding:12px 16px;border-radius:14px;background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow);font-size:12px;max-width:calc(100% - 30px)}
 
@@ -183,6 +266,8 @@ h1{font-size:var(--fs-h1);line-height:1.05;font-weight:600;letter-spacing:-.055e
   .content{padding-left:24px;padding-right:24px}
   .sidebar{padding:20px 15px}
   .grid{grid-template-columns:repeat(min(var(--cols,6),5),minmax(0,1fr))}
+  .wrap{padding-left:24px;padding-right:24px}
+  .col-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 
 /* ---------- Téléphone ---------- */
@@ -222,6 +307,22 @@ h1{font-size:var(--fs-h1);line-height:1.05;font-weight:600;letter-spacing:-.055e
   .art.big{max-width:280px;justify-self:center}
   .modal-top h2{font-size:17px}
   .field input,.minmax select,.minmax input,.kw-search{font-size:16px}
+  .wrap{padding:86px 15px 115px}
+  .page-head{flex-wrap:wrap;align-items:flex-start}
+  .col-kpis{grid-template-columns:1fr 1fr;gap:9px}
+  .col-panel{padding:16px;border-radius:24px}
+  .col-pair,.col-comparison,.profile-grid{grid-template-columns:1fr;gap:12px}
+  .col-pair{margin:12px 0}
+  .col-tabs{gap:4px;flex-wrap:nowrap;overflow-x:auto}
+  .col-tabs button{padding:11px 12px;font-size:12px;white-space:nowrap}
+  .col-kpis strong{font-size:22px}
+  .step{width:44px;height:44px}
+  .profile-row{flex-wrap:wrap}
+  .profile-avatar{width:54px;height:54px}
+  .col-person select,.pill select{font-size:16px}
+  .wrap .toolbar .search{flex-basis:100%}
+  .wrap .toolbar .pill{flex:1;min-width:0}
+  .wrap .toolbar .pill select{max-width:none;width:100%}
 }
 .mobile-filter-overlay{display:none}
 

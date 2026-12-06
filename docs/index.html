@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="css/rift-tokens.css">
 <link rel="stylesheet" href="css/app.css">
 <script>
-  // Thème appliqué avant l'affichage pour éviter un flash (préférence locale ; profil en phase 6)
+  // Thème appliqué avant l'affichage pour éviter un flash (copie locale du thème enregistré dans le profil)
   try { const t = localStorage.getItem('rift-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
 </script>
 </head>
@@ -39,19 +39,19 @@
   <a class="wordmark" href="#/cartes">Rift+</a>
   <nav class="nav-center" aria-label="Navigation principale">
     <a class="icon-btn" href="#/cartes" data-route="cartes" aria-label="Cartes" data-tip="Cartes"><svg><use href="#ico-cards"/></svg></a>
-    <button class="icon-btn" disabled aria-label="Collection (phase 6)" data-tip="Collection — bientôt"><svg><use href="#ico-collection"/></svg></button>
+    <a class="icon-btn" href="#/collection" data-route="collection" aria-label="Collection" data-tip="Collection"><svg><use href="#ico-collection"/></svg></a>
     <button class="icon-btn" disabled aria-label="Decks (phase 7)" data-tip="Decks — bientôt"><svg><use href="#ico-decks"/></svg></button>
     <button class="icon-btn" disabled aria-label="Meta (phase 8)" data-tip="Meta — bientôt"><svg><use href="#ico-meta"/></svg></button>
   </nav>
   <div class="nav-end">
-    <button class="icon-btn profile-btn" id="logout" aria-label="Se déconnecter" data-tip="Se déconnecter"><svg><use href="#ico-logout"/></svg></button>
+    <a class="icon-btn profile-btn" href="#/profil" data-route="profil" aria-label="Profil" data-tip="Profil"><svg><use href="#ico-profile"/></svg></a>
     <button class="icon-btn theme-toggle" aria-label="Changer de thème" data-tip="Changer de thème"><svg><use href="#ico-moon"/></svg></button>
   </div>
 </header>
 <header class="mobile-head" id="mobileHead" hidden>
   <a class="wordmark" href="#/cartes">Rift+</a>
   <div class="mobile-actions">
-    <button class="icon-btn" id="logoutMobile" aria-label="Se déconnecter"><svg><use href="#ico-logout"/></svg></button>
+    <a class="icon-btn profile-btn" href="#/profil" data-route="profil" aria-label="Profil"><svg><use href="#ico-profile"/></svg></a>
     <button class="icon-btn theme-toggle" aria-label="Changer de thème"><svg><use href="#ico-moon"/></svg></button>
   </div>
 </header>
@@ -111,6 +111,41 @@
   </div>
 </section>
 
+<!-- Collection -->
+<section id="page-collection" class="screen" hidden>
+  <main class="wrap">
+    <div class="page-head">
+      <div>
+        <div class="eyebrow">Espace personnel</div>
+        <h1>Collection</h1>
+        <p class="sub" id="colInfo">Gère tes cartes et découvre les collections de tes amis.</p>
+      </div>
+      <label class="pill glass col-person"><svg><use href="#ico-profile"/></svg><select id="colPlayer" aria-label="Collection affichée"></select></label>
+    </div>
+    <div class="col-tabs" role="tablist" id="colTabs">
+      <button role="tab" data-coltab="apercu" aria-selected="true">Vue d'ensemble</button>
+      <button role="tab" data-coltab="inventaire" aria-selected="false">Inventaire</button>
+      <button role="tab" data-coltab="comparaison" aria-selected="false">Comparaison</button>
+    </div>
+    <div id="colBody"><p class="count">Chargement…</p></div>
+    <p class="notice credits">Valeur estimée au prix tendance Cardmarket du jour, finition par finition. Progression : une carte de base (version normale de la galerie officielle) est acquise dès un exemplaire, normal ou foil.</p>
+  </main>
+</section>
+
+<!-- Profil -->
+<section id="page-profil" class="screen" hidden>
+  <main class="wrap narrow">
+    <div class="page-head">
+      <div>
+        <div class="eyebrow">Espace personnel</div>
+        <h1>Profil</h1>
+        <p class="sub">Ton pseudo et ta couleur sont visibles par les 4 joueurs.</p>
+      </div>
+    </div>
+    <div id="profilBody"><p class="count">Chargement…</p></div>
+  </main>
+</section>
+
 <!-- Fiche carte -->
 <div class="overlay" id="overlay"></div>
 <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
@@ -133,5 +168,7 @@
 <script src="js/libelles.js"></script>
 <script src="js/app.js"></script>
 <script src="js/cartes.js"></script>
+<script src="js/collection.js"></script>
+<script src="js/profil.js"></script>
 </body>
 </html>
