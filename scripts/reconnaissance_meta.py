@@ -52,6 +52,7 @@ def cles(objs):
 
 
 def main():
+    global L
     if not CLE:
         L.append("**Secret TOPDECK_API_KEY absent : rien n'a été interrogé.**")
         return
