@@ -311,6 +311,7 @@
     $('#overlay').classList.remove('show'); $('#modal').classList.remove('show');
     document.body.classList.remove('modal-open');
     lastFocus?.focus();
+    window.RIFT.emit('fiche-fermee', S.current);   // le scanner reprend à la fermeture
   }
   function renderTab() {
     document.querySelectorAll('#modalTabs [data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === tab));
@@ -531,7 +532,7 @@
 
   // Outils et données partagés avec les pages Collection et Profil
   window.RIFT.cartes = {
-    S, esc, euro, thumb, svg, dateFr, domColor, qtyOf, uid, SORTS,
+    S, esc, euro, thumb, svg, dateFr, domColor, qtyOf, uid, SORTS, openCard,
     ensure: () => window.RIFT.pages.cartes.show(),
     async refreshCollection() {          // collections et liste des joueurs (un compte peut avoir été créé depuis le chargement)
       const [rows, prof] = await Promise.all([readCollection(), sb.from('profiles').select('id,pseudo,couleur,created_at').order('created_at')]);

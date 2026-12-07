@@ -1,0 +1,5 @@
+Tesseract.js 7.0.0 (Apache-2.0) embarqué pour le scanner de cartes (page Collection).
+- tesseract.min.js, worker.min.js : paquet npm tesseract.js@7.0.0 (dist/)
+- core/ : paquet npm tesseract.js-core@7.0.0, versions LSTM seules (le navigateur charge celle qui convient à l'appareil)
+- lang/eng.traineddata.gz : paquet npm @tesseract.js-data/eng@1.0.0, dossier 4.0.0_best_int
+Aucune requête vers un service externe : tout est servi par GitHub Pages.

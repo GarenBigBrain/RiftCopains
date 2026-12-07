@@ -538,3 +538,28 @@ body.home #veil{background:var(--home-veil)}
   .player-value{padding:8px}
   .home-note{font-size:9px}
 }
+
+/* ---------- Scanner de cartes (téléphone, 2026-12-07) ---------- */
+.col-head-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.scan-btn{display:none;font-size:13px;font-weight:600;color:var(--text)}
+@media (pointer:coarse){.scan-btn{display:flex}}
+.scanner{position:fixed;inset:0;z-index:30;background:#000;overflow:hidden}
+.scanner[hidden]{display:none}
+body.scanning{overflow:hidden}
+.scanner video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.scan-mask{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
+.scan-guide{position:relative;height:min(64vh,calc(86vw / 0.7161));aspect-ratio:744/1039;border:2px solid #ffffffd9;border-radius:4.5%/3.2%;box-shadow:0 0 0 100vmax #00000094}
+.scan-zone{position:absolute;left:0;bottom:0;width:56%;height:10%;border:2px dashed var(--accent);border-radius:0 8px 0 10px;color:#fff;font-size:11px;display:flex;align-items:flex-end;padding:0 0 3px 8px;text-shadow:0 1px 2px #000}
+.scan-top{position:absolute;top:calc(env(safe-area-inset-top) + 12px);right:12px;display:flex;gap:10px}
+.scan-top .icon-btn{background:#000000a6;color:#fff;border:1px solid #ffffff40}
+.scan-top .icon-btn[aria-pressed=true]{background:var(--accent);color:var(--onaccent)}
+.scan-status{position:absolute;left:14px;right:14px;bottom:calc(env(safe-area-inset-bottom) + 22px);margin:0;padding:11px 14px;border-radius:14px;background:#000000b3;color:#fff;font-size:13px;text-align:center}
+.scan-pick{position:absolute;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 10px);max-height:62vh;overflow:auto;border-radius:22px;padding:14px;background-color:var(--panel);border:1px solid var(--line)}
+.scan-pick[hidden]{display:none}
+.scan-pick-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-size:14px}
+.scan-pick-list{display:grid;gap:8px}
+.scan-pick-item{display:flex;gap:12px;align-items:center;text-align:left;background:var(--field);border:1px solid var(--line);border-radius:14px;padding:8px;color:var(--text)}
+.scan-pick-item .art{width:46px;flex:none;aspect-ratio:744/1039;border-radius:5px;overflow:hidden;position:relative;background:#0003}
+.scan-pick-item .art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.scan-pick-item b{display:block;font-size:13px}
+.scan-pick-item small{color:var(--muted);font-size:11px}

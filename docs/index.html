@@ -13,8 +13,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Rift+">
-<link rel="stylesheet" href="css/rift-tokens.css?v=9.1">
-<link rel="stylesheet" href="css/app.css?v=9.1">
+<link rel="stylesheet" href="css/rift-tokens.css?v=9.2">
+<link rel="stylesheet" href="css/app.css?v=9.2">
 <script>
   // Thème appliqué avant l'affichage pour éviter un flash (copie locale du thème enregistré dans le profil)
   try { const t = localStorage.getItem('rift-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
@@ -40,6 +40,8 @@
 <symbol id="ico-arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
 <symbol id="ico-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="8" r="2"/><path d="m3 17 5-5 4 4 4-5 5 6"/></symbol>
 <symbol id="ico-profile" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></symbol>
+<symbol id="ico-camera" viewBox="0 0 24 24"><path d="M3 8a2 2 0 0 1 2-2h2.5l1.5-2h6l1.5 2H19a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="4"/></symbol>
+<symbol id="ico-torch" viewBox="0 0 24 24"><path d="M8 2h8v4l-2 4v12h-4V10L8 6z"/><path d="M8 6h8"/></symbol>
 <symbol id="ico-logout" viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3"/></symbol>
 </defs></svg>
 
@@ -164,7 +166,10 @@
         <h1>Collection</h1>
         <p class="sub" id="colInfo">Gère tes cartes et découvre les collections de tes amis.</p>
       </div>
-      <label class="pill glass col-person"><svg><use href="#ico-profile"/></svg><select id="colPlayer" aria-label="Collection affichée"></select></label>
+      <div class="col-head-actions">
+        <button type="button" class="pill glass scan-btn" id="scanOpen"><svg><use href="#ico-camera"/></svg>Scanner</button>
+        <label class="pill glass col-person"><svg><use href="#ico-profile"/></svg><select id="colPlayer" aria-label="Collection affichée"></select></label>
+      </div>
     </div>
     <div class="col-tabs" role="tablist" id="colTabs">
       <button role="tab" data-coltab="apercu" aria-selected="true">Vue d'ensemble</button>
@@ -240,17 +245,30 @@
   <div id="modalBody"></div>
 </div>
 
+<!-- Scanner de cartes (téléphone) -->
+<div class="scanner" id="scanner" role="dialog" aria-modal="true" aria-label="Scanner une carte" hidden>
+  <video id="scanVideo" playsinline muted autoplay></video>
+  <div class="scan-mask" aria-hidden="true"><div class="scan-guide" id="scanGuide"><span class="scan-zone">numéro</span></div></div>
+  <div class="scan-top">
+    <button type="button" class="icon-btn" id="scanTorch" aria-label="Lampe" aria-pressed="false" hidden><svg><use href="#ico-torch"/></svg></button>
+    <button type="button" class="icon-btn" id="scanClose" aria-label="Fermer le scanner"><svg><use href="#ico-close"/></svg></button>
+  </div>
+  <p class="scan-status" id="scanStatus" aria-live="polite"></p>
+  <div class="scan-pick glass" id="scanPick" hidden></div>
+</div>
+
 <div class="toast" id="toast" role="status" hidden></div>
 
-<script src="js/vendor/supabase.js?v=9.1"></script>
-<script src="js/config.js?v=9.1"></script>
-<script src="js/libelles.js?v=9.1"></script>
-<script src="js/app.js?v=9.1"></script>
-<script src="js/cartes.js?v=9.1"></script>
-<script src="js/collection.js?v=9.1"></script>
-<script src="js/profil.js?v=9.1"></script>
-<script src="js/decks.js?v=9.1"></script>
-<script src="js/meta.js?v=9.1"></script>
-<script src="js/accueil.js?v=9.1"></script>
+<script src="js/vendor/supabase.js?v=9.2"></script>
+<script src="js/config.js?v=9.2"></script>
+<script src="js/libelles.js?v=9.2"></script>
+<script src="js/app.js?v=9.2"></script>
+<script src="js/cartes.js?v=9.2"></script>
+<script src="js/collection.js?v=9.2"></script>
+<script src="js/profil.js?v=9.2"></script>
+<script src="js/decks.js?v=9.2"></script>
+<script src="js/meta.js?v=9.2"></script>
+<script src="js/accueil.js?v=9.2"></script>
+<script src="js/scanner.js?v=9.2"></script>
 </body>
 </html>
