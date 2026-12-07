@@ -57,21 +57,22 @@
     RIFT.showProfileButton();
   }
 
-  // ---------- Navigation (#/cartes, #/collection, #/profil, #/connexion) ----------
-  const routeName = () => (location.hash.replace(/^#\/?/, '').split('?')[0]) || 'cartes';
+  // ---------- Navigation (#/accueil, #/cartes, #/collection, #/profil, #/connexion) ----------
+  const routeName = () => (location.hash.replace(/^#\/?/, '').split('?')[0]) || 'accueil';
   RIFT.params = () => new URLSearchParams(location.hash.split('?')[1] || '');
   function route() {
     const r = routeName();
-    return RIFT.session ? (r === 'connexion' ? 'cartes' : r) : 'connexion';
+    return RIFT.session ? (r === 'connexion' ? 'accueil' : r) : 'connexion';
   }
   function render() {
     const r = route();
     const known = r === 'connexion' || RIFT.pages[r];
-    const page = known ? r : 'cartes';
+    const page = known ? r : 'accueil';
     document.querySelectorAll('.screen').forEach(s => { s.hidden = s.id !== 'page-' + page; });
     const logged = !!RIFT.session;
     $('#nav').hidden = !logged; $('#mobileHead').hidden = !logged;
     document.body.classList.toggle('login', page === 'connexion');
+    document.body.classList.toggle('home', page === 'accueil');
     document.querySelectorAll('[data-route]').forEach(a => {
       const on = a.dataset.route === page;
       a.classList.toggle('active', on);
@@ -112,7 +113,7 @@
       // Différé : pas d'appel Supabase à l'intérieur du rappel d'authentification
       setTimeout(async () => {
         if (session) await loadProfile();
-        if (session && location.hash.startsWith('#/connexion')) location.hash = '#/cartes';
+        if (session && location.hash.startsWith('#/connexion')) location.hash = '#/accueil';
         else render();
       }, 0);
     }

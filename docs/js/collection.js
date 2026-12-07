@@ -225,6 +225,8 @@
     else if (b.id === 'colMore') inventaireMore();
   });
 
+  window.RIFT.collectionStats = stats;   // valeur par joueur, reprise par l'accueil
+
   window.RIFT.pages.collection = {
     async show() {
       const want = window.RIFT.params().get('joueur');

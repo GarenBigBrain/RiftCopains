@@ -13,8 +13,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Rift+">
-<link rel="stylesheet" href="css/rift-tokens.css?v=9">
-<link rel="stylesheet" href="css/app.css?v=9">
+<link rel="stylesheet" href="css/rift-tokens.css?v=9.1">
+<link rel="stylesheet" href="css/app.css?v=9.1">
 <script>
   // Thème appliqué avant l'affichage pour éviter un flash (copie locale du thème enregistré dans le profil)
   try { const t = localStorage.getItem('rift-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
@@ -25,6 +25,7 @@
 <div id="veil" aria-hidden="true"></div>
 
 <svg aria-hidden="true" style="position:absolute;width:0;height:0"><defs>
+<symbol id="ico-home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></symbol>
 <symbol id="ico-cards" viewBox="0 0 24 24"><rect x="7" y="3" width="13" height="18" rx="3"/><path d="M4 17 2 7a2 2 0 0 1 2-2M11 8h5m-5 4h5m-5 4h3"/></symbol>
 <symbol id="ico-collection" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 9h18M9 13h6M8 3h8"/></symbol>
 <symbol id="ico-decks" viewBox="0 0 24 24"><path d="m12 3 10 6-10 6L2 9l10-6Zm-10 10 10 6 10-6M2 17l10 5 10-5"/></symbol>
@@ -44,8 +45,9 @@
 
 <!-- Barre de navigation (PC : en haut ; téléphone : en bas) -->
 <header class="nav" id="nav" hidden>
-  <a class="wordmark" href="#/cartes">Rift+</a>
+  <a class="wordmark" href="#/accueil" aria-label="Rift+ — accueil">Rift+</a>
   <nav class="nav-center" aria-label="Navigation principale">
+    <a class="icon-btn nav-home" href="#/accueil" data-route="accueil" aria-label="Accueil" data-tip="Accueil"><svg><use href="#ico-home"/></svg></a>
     <a class="icon-btn" href="#/cartes" data-route="cartes" aria-label="Cartes" data-tip="Cartes"><svg><use href="#ico-cards"/></svg></a>
     <a class="icon-btn" href="#/collection" data-route="collection" aria-label="Collection" data-tip="Collection"><svg><use href="#ico-collection"/></svg></a>
     <a class="icon-btn" href="#/decks" data-route="decks" aria-label="Decks" data-tip="Decks"><svg><use href="#ico-decks"/></svg></a>
@@ -57,7 +59,7 @@
   </div>
 </header>
 <header class="mobile-head" id="mobileHead" hidden>
-  <a class="wordmark" href="#/cartes">Rift+</a>
+  <a class="wordmark" href="#/accueil" aria-label="Rift+ — accueil">Rift+</a>
   <div class="mobile-actions">
     <a class="icon-btn profile-btn" href="#/profil" data-route="profil" aria-label="Profil"><svg><use href="#ico-profile"/></svg></a>
     <button class="icon-btn theme-toggle" aria-label="Changer de thème"><svg><use href="#ico-moon"/></svg></button>
@@ -75,6 +77,40 @@
       <p class="form-error" id="loginError" role="alert"></p>
       <button class="primary" type="submit" id="loginBtn">Se connecter</button>
     </form>
+  </main>
+</section>
+
+<!-- Accueil : tableau de bord partagé (prototype V8) -->
+<section id="page-accueil" class="screen" hidden>
+  <main class="home-content">
+    <header class="home-heading">
+      <div>
+        <div class="eyebrow">Espace partagé</div>
+        <h1>Tableau de bord</h1>
+        <p class="sub">Un espace pour quatre joueurs.</p>
+      </div>
+      <div class="shared-label glass"><svg aria-hidden="true"><use href="#ico-collection"/></svg><span id="homeCount">4 joueurs</span></div>
+    </header>
+    <div>
+      <div class="home-widgets">
+        <section class="widget glass" aria-labelledby="valueTitle">
+          <div class="widget-head">
+            <h2 id="valueTitle" class="widget-title"><svg aria-hidden="true"><use href="#ico-collection"/></svg>Valeur des collections</h2>
+            <a class="widget-action" href="#/collection" title="Voir les collections" aria-label="Voir les collections"><svg aria-hidden="true"><use href="#ico-arrow"/></svg></a>
+          </div>
+          <div class="total"><strong id="homeTotal">—</strong><span>Valeur totale estimée</span></div>
+          <div class="players" id="homePlayers"><p class="count">Chargement…</p></div>
+        </section>
+        <section class="widget glass" aria-labelledby="activityTitle">
+          <div class="widget-head">
+            <h2 id="activityTitle" class="widget-title"><svg aria-hidden="true"><use href="#ico-meta"/></svg>Activité des joueurs</h2>
+            <span class="widget-hint">Derniers événements</span>
+          </div>
+          <div class="activity-list" id="homeActivity"><p class="count">Chargement…</p></div>
+        </section>
+      </div>
+      <p class="home-note" id="homeNote"></p>
+    </div>
   </main>
 </section>
 
@@ -206,14 +242,15 @@
 
 <div class="toast" id="toast" role="status" hidden></div>
 
-<script src="js/vendor/supabase.js?v=9"></script>
-<script src="js/config.js?v=9"></script>
-<script src="js/libelles.js?v=9"></script>
-<script src="js/app.js?v=9"></script>
-<script src="js/cartes.js?v=9"></script>
-<script src="js/collection.js?v=9"></script>
-<script src="js/profil.js?v=9"></script>
-<script src="js/decks.js?v=9"></script>
-<script src="js/meta.js?v=9"></script>
+<script src="js/vendor/supabase.js?v=9.1"></script>
+<script src="js/config.js?v=9.1"></script>
+<script src="js/libelles.js?v=9.1"></script>
+<script src="js/app.js?v=9.1"></script>
+<script src="js/cartes.js?v=9.1"></script>
+<script src="js/collection.js?v=9.1"></script>
+<script src="js/profil.js?v=9.1"></script>
+<script src="js/decks.js?v=9.1"></script>
+<script src="js/meta.js?v=9.1"></script>
+<script src="js/accueil.js?v=9.1"></script>
 </body>
 </html>
