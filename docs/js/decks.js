@@ -537,9 +537,11 @@
   }
   // Ajout des cartes d'un deck officiel à la collection (demande de Bastien, 2026-12-08) :
   // quantités ajoutées à celles déjà saisies, finition normale, version exacte du deck.
+  // Correctif 2026-12-08 : une carte qui n'existe qu'en foil (colonne `finishes`) est ajoutée en foil.
+  const finOf = id => { const f = card(id)?.finishes; return !f || !f.length || f.includes('normale') ? 'normale' : f[0]; };
   function showAddCol(d) {
     const n = nCards(d);
-    dialog(`Ajouter « ${d.name} » à ma collection`, `<p class="count">${n} cartes seront ajoutées à ta collection, en finition normale, dans la version exacte du deck. Elles s'ajoutent à celles que tu as déjà saisies.</p>
+    dialog(`Ajouter « ${d.name} » à ma collection`, `<p class="count">${n} cartes seront ajoutées à ta collection, en finition normale (en foil pour les cartes qui n'existent qu'en foil), dans la version exacte du deck. Elles s'ajoutent à celles que tu as déjà saisies.</p>
       <p class="col-muted">À faire une fois par deck acheté. Pour corriger ensuite une quantité (une carte foil, par exemple), ouvre la carte.${d.unknown.length ? ` ${d.unknown.length} carte(s) introuvable(s) dans la base ne seront pas ajoutées.` : ''}</p>
       <div class="dk-actions"><button type="button" class="primary" data-dkaddcolok="${esc(d.id)}">Ajouter les ${n} cartes</button><button type="button" class="pill glass" id="dkDlgCancel">Annuler</button></div>`);
   }
@@ -553,7 +555,7 @@
     try {
       await C.refreshCollection();          // quantités à jour avant l'ajout
       const now = new Date().toISOString();
-      const rows = [...add].map(([card_id, n]) => ({ user_id: me, card_id, finish: 'normale', quantity: Math.min(999, C.qtyOf(me, card_id, 'normale') + n), updated_at: now }));
+      const rows = [...add].map(([card_id, n]) => { const finish = finOf(card_id); return { user_id: me, card_id, finish, quantity: Math.min(999, C.qtyOf(me, card_id, finish) + n), updated_at: now }; });
       const { error } = await sb.from('collection').upsert(rows, { onConflict: 'user_id,card_id,finish' });
       if (error) throw error;
       await C.refreshCollection();
