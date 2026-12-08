@@ -13,8 +13,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Rift+">
-<link rel="stylesheet" href="css/rift-tokens.css?v=9.2">
-<link rel="stylesheet" href="css/app.css?v=9.2">
+<link rel="stylesheet" href="css/rift-tokens.css?v=9.3">
+<link rel="stylesheet" href="css/app.css?v=9.3">
 <script>
   // Thème appliqué avant l'affichage pour éviter un flash (copie locale du thème enregistré dans le profil)
   try { const t = localStorage.getItem('rift-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
@@ -168,6 +168,7 @@
       </div>
       <div class="col-head-actions">
         <button type="button" class="pill glass scan-btn" id="scanOpen"><svg><use href="#ico-camera"/></svg>Scanner</button>
+        <button type="button" class="pill glass col-claude" id="colClaude" title="Copier la collection affichée sous forme de texte, pour construire un deck avec Claude">Copier pour Claude</button>
         <label class="pill glass col-person"><svg><use href="#ico-profile"/></svg><select id="colPlayer" aria-label="Collection affichée"></select></label>
       </div>
     </div>
@@ -179,6 +180,11 @@
     <div id="colBody"><p class="count">Chargement…</p></div>
     <p class="notice credits">Valeur estimée au prix tendance Cardmarket du jour, finition par finition. Progression : une carte de base (version normale de la galerie officielle) est acquise dès un exemplaire, normal ou foil.</p>
   </main>
+  <div class="overlay" id="colOverlay"></div>
+  <div class="modal dk-dialog" id="colDialog" role="dialog" aria-modal="true" aria-labelledby="colDlgTitle">
+    <div class="modal-top"><h2 id="colDlgTitle">Copier pour Claude</h2><button class="icon-btn" id="colDlgClose" aria-label="Fermer"><svg><use href="#ico-close"/></svg></button></div>
+    <div id="colDlgBody"></div>
+  </div>
 </section>
 
 <!-- Decks -->
@@ -259,16 +265,16 @@
 
 <div class="toast" id="toast" role="status" hidden></div>
 
-<script src="js/vendor/supabase.js?v=9.2"></script>
-<script src="js/config.js?v=9.2"></script>
-<script src="js/libelles.js?v=9.2"></script>
-<script src="js/app.js?v=9.2"></script>
-<script src="js/cartes.js?v=9.2"></script>
-<script src="js/collection.js?v=9.2"></script>
-<script src="js/profil.js?v=9.2"></script>
-<script src="js/decks.js?v=9.2"></script>
-<script src="js/meta.js?v=9.2"></script>
-<script src="js/accueil.js?v=9.2"></script>
-<script src="js/scanner.js?v=9.2"></script>
+<script src="js/vendor/supabase.js?v=9.3"></script>
+<script src="js/config.js?v=9.3"></script>
+<script src="js/libelles.js?v=9.3"></script>
+<script src="js/app.js?v=9.3"></script>
+<script src="js/cartes.js?v=9.3"></script>
+<script src="js/collection.js?v=9.3"></script>
+<script src="js/profil.js?v=9.3"></script>
+<script src="js/decks.js?v=9.3"></script>
+<script src="js/meta.js?v=9.3"></script>
+<script src="js/accueil.js?v=9.3"></script>
+<script src="js/scanner.js?v=9.3"></script>
 </body>
 </html>

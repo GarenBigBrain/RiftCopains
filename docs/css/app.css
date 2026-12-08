@@ -542,6 +542,9 @@ body.home #veil{background:var(--home-veil)}
 /* ---------- Scanner de cartes (téléphone, 2026-12-07) ---------- */
 .col-head-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .scan-btn{display:none;font-size:13px;font-weight:600;color:var(--text)}
+.col-claude{font-size:13px;font-weight:600;color:var(--text)}
+.col-check{display:flex;gap:8px;align-items:flex-start;font-size:14px;margin:6px 0;cursor:pointer}
+.col-check input{margin-top:3px;accent-color:var(--accent,currentColor)}
 @media (pointer:coarse){.scan-btn{display:flex}}
 .scanner{position:fixed;inset:0;z-index:30;background:#000;overflow:hidden}
 .scanner[hidden]{display:none}

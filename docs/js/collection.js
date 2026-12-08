@@ -179,6 +179,105 @@
     return `<div class="col-pair">${panel('Valeur des collections', val)}${panel('Progression (cartes de base)', prog)}</div><div class="col-comparison">${cards}</div>`;
   }
 
+  // ---------- Export de la collection pour Claude (2026-12-08) ----------
+  // Choix de Bastien : collection affichée (n'importe quel joueur), cartes regroupées par nom
+  // (toutes versions et finitions), option pour ajouter les cartes non possédées.
+  // Le skill « Deckbuilding Riftbound » lit ce format : le modifier avec lui.
+  const DOMFR = Object.fromEntries(LIB.domaines.map(d => [d.id, d.nom]));
+  const XV = { all: false };
+  const plural = (n, one, many) => `${nb(n)} ${n > 1 ? many : one}`;
+  function claudeSym(code) {
+    let m;
+    if ((m = code.match(/^energy_(\d+)$/))) return `{${m[1]}}`;
+    if ((m = code.match(/^rune_(\w+)$/))) return m[1] === 'rainbow' ? '{rune au choix}' : `{${DOMFR[m[1]] || m[1]}}`;
+    return { might: '{M}', exhaust: '{épuiser}' }[code] || `{${code.replace(/_/g, ' ')}}`;
+  }
+  function claudeText(html) {
+    if (!html) return '';
+    const doc = new DOMParser().parseFromString(String(html).replace(/<br\s*\/?>/gi, '\n').replace(/<\/p>\s*<p[^>]*>/gi, '\n'), 'text/html');
+    return doc.body.textContent.replace(/:rb_([a-z0-9_]+):/g, (_, c) => claudeSym(c))
+      .split('\n').map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean).join(' / ');
+  }
+  function claudeExport(user, withAll) {
+    const D = window.RIFT.decks, mine = C.S.col[user] || {};
+    const groups = new Map();
+    for (const c of C.S.cards) {
+      if (D.isToken(c)) continue;
+      const k = D.nameKey(c) + '|' + [...c.card_types].sort().join(',');
+      const g = groups.get(k) || { cards: [], n: 0 };
+      const q = mine[c.id]; g.n += q ? q.normale + q.foil : 0;
+      g.cards.push(c); groups.set(k, g);
+    }
+    // Carte représentative : version normale de la galerie officielle, sinon la première avec un texte
+    const rep = g => g.cards.slice().sort((a, b) => (b.variant === 'normale') - (a.variant === 'normale') || (b.origine === 'riot') - (a.origine === 'riot') || !!b.text_en - !!a.text_en || C.SORTS.ref(a, b))[0];
+    const PLUR = { legend: 'Légendes', unit: 'Unités', spell: 'Sorts', gear: 'Équipements', rune: 'Runes', battlefield: 'Champs de bataille' };
+    const SECTIONS = [...LIB.ordreTypes.map(t => [t, PLUR[t] || LIB.types[t]]), ['', 'Autres']];
+    const bySec = Object.fromEntries(SECTIONS.map(([t]) => [t, []]));
+    let distinct = 0, copies = 0;
+    for (const g of groups.values()) {
+      if (g.n) { distinct++; copies += g.n; } else if (!withAll) continue;
+      const c = rep(g), t = LIB.ordreTypes.find(x => c.card_types.includes(x)) || '';
+      const text = c.text_en ? c.text_en : g.cards.find(x => x.text_en)?.text_en;
+      const cost = [c.energy != null ? 'E' + c.energy : '', c.power != null ? 'P' + c.power : ''].filter(Boolean).join(' ') || '-';
+      const info = [...c.super_types.map(x => LIB.superTypes[x] || x), ...(c.tags || []).map(x => '#' + x)].join(' ') || '-';
+      const ban = D.bannedIn(c);
+      bySec[t].push({ c, line: [g.n, D.fullName(c), c.public_code || c.id, c.domains.map(d => DOMFR[d] || d).join('/') || '-', cost,
+        c.might != null ? 'M' + c.might : '-', info, claudeText(text) || '-', ...(ban.length ? [ban.length === 3 ? 'INTERDITE' : 'INTERDITE en 2v2'] : [])].join(' | ') });
+    }
+    const p = profile(user);
+    const out = [
+      'RIFT+ — COLLECTION POUR CLAUDE (deckbuilding Riftbound)',
+      `Joueur : ${p?.pseudo || '?'} · exportée le ${new Date().toLocaleDateString('fr-FR')} · ${plural(distinct, 'carte différente possédée', 'cartes différentes possédées')} (${plural(copies, 'exemplaire', 'exemplaires')})`,
+      `Cartes non possédées : ${withAll ? 'incluses (quantité 0)' : 'non incluses'} · interdictions de Rift+ du ${D.BANS_DATE}`,
+      'Une ligne par carte, toutes versions et finitions regroupées :',
+      'Qté | Nom complet | Code | Domaines | Coût | Puissance | Supertypes et #étiquettes | Texte officiel (anglais) | Interdiction éventuelle',
+      'Coût : E = énergie, P = pouvoir (runes du domaine de la carte). Puissance : M. Symboles du texte : {2} = 2 énergie, {Fureur} = rune de ce domaine, {rune au choix}, {M} = puissance, {épuiser}.',
+      'Domaines : Fureur = Fury, Calme = Calm, Esprit = Mind, Corps = Body, Chaos, Ordre = Order. Une Légende se lie à ses champions et cartes Signature par l\'étiquette (#).',
+      'Liste finale à importer dans Rift+ : une ligne « 3 Nom complet · Code » par carte, sous les titres Légende, Champion choisi, Deck principal, Runes, Champs de bataille, Réserve.',
+    ];
+    for (const [t, nom] of SECTIONS) {
+      const list = bySec[t]; if (!list.length) continue;
+      list.sort((a, b) => (a.c.domains.join() || '~').localeCompare(b.c.domains.join() || '~') || (a.c.energy ?? 99) - (b.c.energy ?? 99) || D.fullName(a.c).localeCompare(D.fullName(b.c)));
+      out.push('', `## ${nom.toUpperCase()} (${list.length})`, ...list.map(x => x.line));
+    }
+    return { text: out.join('\n') + '\n', distinct, copies };
+  }
+  function claudeFill() {
+    const r = claudeExport(V.player, XV.all);
+    $('#colClaudeText').value = r.text;
+    const ko = Math.round(new Blob([r.text]).size / 1024);
+    $('#colClaudeInfo').textContent = `${plural(r.distinct, 'carte différente possédée', 'cartes différentes possédées')} · ${nb(ko)} Ko de texte${ko > 150 ? ' : sur téléphone, préfère le fichier .txt à joindre' : ''}.`;
+  }
+  function claudeOpen() {
+    if (!window.RIFT.decks) return;
+    const p = profile(V.player), me = V.player === C.uid();
+    $('#colDlgTitle').textContent = me ? 'Copier ma collection pour Claude' : `Copier la collection de ${p?.pseudo || '?'} pour Claude`;
+    $('#colDlgBody').innerHTML = `<p class="count">Colle ce texte dans une conversation Claude (ou joins le fichier .txt) pour construire un deck avec le skill « Deckbuilding Riftbound ». Chaque carte y figure avec son texte de règles.</p>
+      <label class="col-check"><input type="checkbox" id="colClaudeAll"${XV.all ? ' checked' : ''}> Inclure aussi les cartes non possédées (quantité 0, texte bien plus long)</label>
+      <p class="count" id="colClaudeInfo" aria-live="polite"></p>
+      <textarea class="dk-text" id="colClaudeText" rows="12" readonly aria-label="Texte à copier"></textarea>
+      <div class="dk-actions"><button type="button" class="primary" id="colClaudeCopy">Copier le texte</button><button type="button" class="pill glass" id="colClaudeDl">Télécharger (.txt)</button></div>`;
+    claudeFill();
+    $('#colOverlay').classList.add('show'); $('#colDialog').classList.add('show'); document.body.classList.add('modal-open');
+    setTimeout(() => $('#colClaudeCopy').focus(), 50);
+  }
+  function claudeClose() {
+    if (!$('#colDialog')?.classList.contains('show')) return;
+    $('#colOverlay').classList.remove('show'); $('#colDialog').classList.remove('show'); document.body.classList.remove('modal-open');
+  }
+  async function claudeCopy() {
+    const t = $('#colClaudeText');
+    try { await navigator.clipboard.writeText(t.value); window.RIFT.toast('Collection copiée : colle-la dans Claude.'); }
+    catch (err) { t.focus(); t.select(); window.RIFT.toast('Copie automatique refusée : texte sélectionné, utilise Ctrl+C (ou le fichier .txt).'); }
+  }
+  function claudeDownload() {
+    const p = profile(V.player);
+    const blob = new Blob([$('#colClaudeText').value], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob), link = document.createElement('a');
+    link.href = url; link.download = `Collection Rift+ ${(p?.pseudo || 'joueur').replace(/[^\p{L}\p{N} _.-]/gu, '').trim()}${XV.all ? ' complete' : ''}.txt`;
+    document.body.appendChild(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
   // ---------- Rendu ----------
   function players() {
     const me = C.uid();
@@ -188,6 +287,7 @@
     if (!C.S.loaded) return;
     document.querySelectorAll('#colTabs [data-coltab]').forEach(b => b.setAttribute('aria-selected', b.dataset.coltab === V.tab));
     $('#colPlayer').closest('.col-person').style.visibility = V.tab === 'comparaison' ? 'hidden' : 'visible';
+    $('#colClaude').style.visibility = V.tab === 'comparaison' ? 'hidden' : 'visible';
     const p = profile(V.player);
     $('#colInfo').textContent = V.tab === 'comparaison' ? 'Les collections des 4 joueurs côte à côte.'
       : V.player === C.uid() ? 'Ta collection. Pour modifier une quantité, ouvre la carte.' : `Collection de ${p?.pseudo || '?'} (consultation).`;
@@ -216,16 +316,26 @@
     if (e.target.id === 'colPlayer') { V.player = e.target.value; render(); }
     else if (e.target.id === 'colSet') { V.set = e.target.value; inventaireList(); }
     else if (e.target.id === 'colSort') { V.sort = e.target.value; inventaireList(); }
+    else if (e.target.id === 'colClaudeAll') { XV.all = e.target.checked; claudeFill(); }
   });
   document.addEventListener('click', e => {
+    if (e.target.id === 'colOverlay') { claudeClose(); return; }
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.coltab) { V.tab = b.dataset.coltab; render(); }
+    if (b.id === 'colClaude') claudeOpen();
+    else if (b.id === 'colDlgClose') claudeClose();
+    else if (b.id === 'colClaudeCopy') claudeCopy();
+    else if (b.id === 'colClaudeDl') claudeDownload();
+    else if (b.dataset.coltab) { V.tab = b.dataset.coltab; render(); }
     else if (b.dataset.colview) { V.view = b.dataset.colview; document.querySelectorAll('[data-colview]').forEach(x => x.setAttribute('aria-pressed', x === b)); inventaireList(); }
     else if (b.dataset.colsee) { V.player = b.dataset.colsee; V.tab = 'apercu'; players(); render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
     else if (b.id === 'colMore') inventaireMore();
   });
 
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') claudeClose(); });
+  window.addEventListener('hashchange', claudeClose);
+
   window.RIFT.collectionStats = stats;   // valeur par joueur, reprise par l'accueil
+  window.RIFT.collectionClaude = claudeExport;   // contrôles (console)
 
   window.RIFT.pages.collection = {
     async show() {

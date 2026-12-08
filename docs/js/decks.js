@@ -729,5 +729,11 @@
     reset() { V.loaded = false; V.decks = []; V.deck = null; CHAMP_TAGS = null; $('#dkBody').innerHTML = ''; },
   };
   // Outils exposés pour les contrôles (console)
-  window.RIFT.decks = { V, legality, parseText, exportText, fullName, legendTag, compat, value, entries, createDeck, STATUS, FORMATS, ZNOM };
+  // Formats où une carte est interdite (export de collection pour Claude)
+  function bannedIn(c) {
+    if (BAN.has(banKey(fullName(c)))) return ['construit', '2v2', 'multijoueur'];
+    if (is(c, 'legend') && (BAN2V2.has(banKey(fullName(c))) || BAN2V2.has(banKey(shortName(c))))) return ['2v2'];
+    return [];
+  }
+  window.RIFT.decks = { V, legality, parseText, exportText, fullName, nameKey, isToken, bannedIn, legendTag, compat, value, entries, createDeck, STATUS, FORMATS, ZNOM, BANS_DATE };
 })();
