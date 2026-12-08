@@ -83,6 +83,42 @@
     V.decks = decks.map(d => ({ ...d, cards: V.rows[d.id] || new Map() }));
     V.loaded = true;
   }
+  // ---------- Decks officiels (decks de champions de Riot, 2026-12-08) ----------
+  // Listes dans precons.js ; chaque code « OGN-251 » vise la version normale de la galerie officielle.
+  const OFF = 'officiel-';
+  let PRECONS = null;
+  function baseCard(set, num) {
+    const pre = `${set}-${String(num).padStart(3, '0')}/`;
+    const m = C.S.cards.filter(c => !isToken(c) && c.set_code === set && (c.public_code ? c.public_code.toUpperCase().startsWith(pre) : c.collector_number === num));
+    return m.sort((a, b) => (b.variant === 'normale') - (a.variant === 'normale') || (b.origine === 'riot') - (a.origine === 'riot') || a.id.localeCompare(b.id))[0] || null;
+  }
+  function precons() {
+    if (PRECONS) return PRECONS;
+    PRECONS = (window.RIFT_PRECONS || []).slice().reverse().map(p => {
+      const set = C.S.sets[p.extension];
+      const d = { id: OFF + p.id, author_id: null, official: { ...p, setName: set?.name_fr || p.extension }, name: `Deck de champion ${p.nom}`, format: 'construit',
+        legend_id: null, created_at: p.sortie, updated_at: p.sortie, cards: new Map(), unknown: [] };
+      let champ = false;
+      for (const tok of p.liste.trim().split(/\s+/)) {
+        const m = tok.match(/^(\d+)x([A-Z]+)-(\d+)$/), c = m && baseCard(m[2], +m[3]);
+        if (!c) { d.unknown.push(tok); continue; }
+        let n = +m[1];
+        if (is(c, 'legend')) { d.legend_id = c.id; continue; }
+        const zone = is(c, 'battlefield') ? 'champs_de_bataille' : is(c, 'rune') ? 'runes' : 'principal';
+        if (zone === 'principal' && !champ && fullName(c) === p.champion) { d.cards.set('champion|' + c.id, 1); champ = true; n--; }
+        if (n > 0) d.cards.set(zone + '|' + c.id, (d.cards.get(zone + '|' + c.id) || 0) + n);
+      }
+      d.notes = `Produit officiel Riot : deck de champion ${p.nom} (${d.official.setName}, sorti le ${dateLongue(p.sortie)}), 56 cartes, jetons non repris. `
+        + `Liste relevée le 8 décembre 2026 (source : ${p.source}). Champion choisi proposé : ${p.champion}.`
+        + (d.unknown.length ? ` Cartes introuvables dans la base, non reprises : ${d.unknown.join(', ')}.` : '');
+      return d;
+    });
+    return PRECONS;
+  }
+  const dateLongue = s => new Date(s + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+  const findDeck = id => V.decks.find(x => x.id === id) || (String(id).startsWith(OFF) ? precons().find(x => x.id === id) : null);
+  const nCards = d => (d.legend_id ? 1 : 0) + [...d.cards.values()].reduce((a, n) => a + n, 0);
+
   const entries = (d, zone) => [...d.cards.entries()].map(([k, n]) => { const [z, id] = k.split('|'); return { zone: z, id, n, c: card(id) }; })
     .filter(e => (!zone || e.zone === zone));
   const sumZone = (d, zone) => entries(d, zone).reduce((a, e) => a + e.n, 0);
@@ -205,38 +241,43 @@
   function library() {
     const me = uid();
     const mine = V.decks.filter(d => d.author_id === me), others = V.decks.filter(d => d.author_id !== me);
-    const base = V.tab === 'miens' ? mine : others;
+    const off = V.tab === 'officiels';
+    const base = V.tab === 'miens' ? mine : off ? precons() : others;
     const q = norm(V.q);
-    const list = base.filter(d => (V.fmt === 'tous' || d.format === V.fmt) && (V.tab === 'miens' || V.who === 'tous' || d.author_id === V.who)
-      && (!q || norm(d.name + ' ' + (card(d.legend_id) ? fullName(card(d.legend_id)) + ' ' + legendTag(card(d.legend_id)) : '')).includes(q)));
+    const list = base.filter(d => (off || V.fmt === 'tous' || d.format === V.fmt) && (V.tab !== 'autres' || V.who === 'tous' || d.author_id === V.who)
+      && (!q || norm(d.name + ' ' + (card(d.legend_id) ? fullName(card(d.legend_id)) + ' ' + legendTag(card(d.legend_id)) : '') + (off ? ' ' + d.official.setName : '')).includes(q)));
     const autres = C.S.profiles.filter(p => p.id !== me);
     return `<div class="col-tabs" role="tablist">
         <button role="tab" data-dktab="miens" aria-selected="${V.tab === 'miens'}">Mes decks <span class="n">${mine.length}</span></button>
         <button role="tab" data-dktab="autres" aria-selected="${V.tab === 'autres'}">Decks des autres <span class="n">${others.length}</span></button>
+        <button role="tab" data-dktab="officiels" aria-selected="${off}">Decks officiels <span class="n">${precons().length}</span></button>
       </div>
       <div class="toolbar">
         <label class="search glass"><svg><use href="#ico-search"/></svg><input id="dkSearch" type="search" placeholder="Rechercher un deck ou une Légende…" aria-label="Rechercher un deck" autocomplete="off" value="${esc(V.q)}"></label>
         ${V.tab === 'autres' ? `<label class="pill glass"><svg><use href="#ico-profile"/></svg><select id="dkWho" aria-label="Joueur"><option value="tous">Tous les joueurs</option>${autres.map(p => `<option value="${esc(p.id)}"${V.who === p.id ? ' selected' : ''}>${esc(p.pseudo)}</option>`).join('')}</select></label>` : ''}
         ${V.tab === 'miens' ? `<button type="button" class="primary" data-dkact="new"><span aria-hidden="true">+</span> Nouveau deck</button><button type="button" class="pill glass" data-dkact="import">Importer</button>` : ''}
       </div>
-      <div class="col-views" role="group" aria-label="Format">${[['tous', 'Tous les formats'], ...Object.entries(FORMATS)].map(([k, l]) => `<button type="button" data-dkfmt="${k}" aria-pressed="${V.fmt === k}">${l}</button>`).join('')}</div>
-      <div class="dk-list">${list.map(deckTile).join('') || `<p class="empty">${V.tab === 'miens' ? (mine.length ? 'Aucun deck pour ces critères.' : 'Aucun deck pour l\'instant. Crée ton premier deck avec « Nouveau deck », ou copie celui d\'un ami depuis « Decks des autres ».') : (others.length ? 'Aucun deck pour ces critères.' : 'Tes amis n\'ont encore créé aucun deck.')}</p>`}</div>`;
+      ${off ? '<p class="col-muted dk-off-intro">Decks de champions vendus par Riot, tels qu\'ils sortent de la boîte (56 cartes, jetons non repris). Copie-les dans tes decks pour les modifier, ou ajoute leurs cartes à ta collection si tu as acheté le deck.</p>'
+        : `<div class="col-views" role="group" aria-label="Format">${[['tous', 'Tous les formats'], ...Object.entries(FORMATS)].map(([k, l]) => `<button type="button" data-dkfmt="${k}" aria-pressed="${V.fmt === k}">${l}</button>`).join('')}</div>`}
+      <div class="dk-list">${list.map(deckTile).join('') || `<p class="empty">${off ? 'Aucun deck officiel pour cette recherche.' : V.tab === 'miens' ? (mine.length ? 'Aucun deck pour ces critères.' : 'Aucun deck pour l\'instant. Crée ton premier deck avec « Nouveau deck », ou copie celui d\'un ami depuis « Decks des autres ».') : (others.length ? 'Aucun deck pour ces critères.' : 'Tes amis n\'ont encore créé aucun deck.')}</p>`}</div>`;
   }
   function deckTile(d) {
     const L = card(d.legend_id), lg = legality(d), val = value(d), cp = compat(d, uid());
-    const mine = d.author_id === uid();
+    const mine = d.author_id === uid(), off = d.official;
     return `<article class="glass dk-tile">
       <button type="button" class="dk-tile-art" data-dkopen="${esc(d.id)}" aria-label="Ouvrir ${esc(d.name)}">${art(L)}</button>
       <div class="dk-tile-body">
-        <div class="dk-tile-head"><span class="dk-badge ${lg.status}">${STATUS[lg.status]}</span><span class="num">${esc(FORMATS[d.format] || d.format)}</span></div>
+        <div class="dk-tile-head"><span class="dk-badge ${lg.status}">${STATUS[lg.status]}</span><span class="num">${off ? 'Officiel · ' + esc(off.setName) : esc(FORMATS[d.format] || d.format)}</span></div>
         <h2><button type="button" class="dk-name" data-dkopen="${esc(d.id)}">${esc(d.name)}</button></h2>
-        <p class="col-muted">${L ? `${domDots(L)} ${esc(fullName(L))}` : 'Sans Légende'}${mine ? '' : ` · ${who(profile(d.author_id))}`} · ${dateCourte(d.updated_at)}</p>
+        <p class="col-muted">${L ? `${domDots(L)} ${esc(fullName(L))}` : 'Sans Légende'}${mine || off ? '' : ` · ${who(profile(d.author_id))}`} · ${off ? 'sorti le ' : ''}${dateCourte(d.updated_at)}</p>
+        ${off && d.unknown.length ? `<p class="col-muted dk-miss">${d.unknown.length} carte(s) introuvable(s) dans la base : ${esc(d.unknown.join(', '))}</p>` : ''}
         <div class="detail-row"><span>Cartes</span><b>${lg.nMain} + ${lg.nRunes} runes + ${lg.nBf} champs</b></div>
         <div class="detail-row"><span>Valeur</span><b>${euro(val.v)}${val.noPrice ? ` <small class="num">(${val.noPrice} sans prix)</small>` : ''}</b></div>
         <div class="col-bar"><div class="col-line"><span>Ma collection</span><span class="num">${cp.have} / ${cp.total} · ${pctTxt(cp.pct)}</span></div><div class="col-track"><i style="width:${cp.pct}%"></i></div></div>
         <div class="dk-actions">
           <button type="button" class="pill glass" data-dkopen="${esc(d.id)}">${mine ? 'Modifier' : 'Consulter'}</button>
           ${mine ? '' : `<button type="button" class="pill glass" data-dkcopy="${esc(d.id)}">Copier dans mes decks</button>`}
+          ${off ? `<button type="button" class="pill glass" data-dkaddcol="${esc(d.id)}">Ajouter à ma collection</button>` : ''}
           <button type="button" class="pill glass" data-dkexport="${esc(d.id)}">Exporter</button>
         </div>
       </div></article>`;
@@ -373,11 +414,12 @@
         <button type="button" class="pill glass" data-dkact="back" aria-label="Retour à la liste des decks">← Decks</button>
         ${mine ? `<label class="dk-title"><span class="sr">Nom du deck</span><input id="dkName" maxlength="80" value="${esc(d.name)}" autocomplete="off"></label>
           <label class="pill glass"><select id="dkFormat" aria-label="Format">${Object.entries(FORMATS).map(([k, l]) => `<option value="${k}"${d.format === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`
-        : `<h1 class="dk-title-ro">${esc(d.name)}</h1><span class="num">${who(p)} · ${esc(FORMATS[d.format])}</span>`}
+        : `<h1 class="dk-title-ro">${esc(d.name)}</h1><span class="num">${d.official ? `Deck officiel · ${esc(d.official.setName)}` : who(p)} · ${esc(FORMATS[d.format])}</span>`}
         <span class="dk-badge ${lg.status}" id="dkStatus">${STATUS[lg.status]}</span>
         <span class="count" id="dkSave" aria-live="polite">${mine ? 'Enregistré' : 'Consultation'}</span>
         <span class="dk-top-actions">
           ${mine ? '' : '<button type="button" class="primary" data-dkact="copy">Copier dans mes decks</button>'}
+          ${d.official ? `<button type="button" class="pill glass" data-dkaddcol="${esc(d.id)}">Ajouter à ma collection</button>` : ''}
           <button type="button" class="pill glass" data-dkact="export">Exporter</button>
           ${mine ? `<button type="button" class="pill glass" data-dkact="duplicate">Dupliquer</button><button type="button" class="pill glass dk-del" data-dkact="delete">Supprimer</button>` : ''}
         </span>
@@ -492,6 +534,38 @@
     const d = { ...data, cards: new Map(cards) };
     V.decks.unshift(d);
     return d;
+  }
+  // Ajout des cartes d'un deck officiel à la collection (demande de Bastien, 2026-12-08) :
+  // quantités ajoutées à celles déjà saisies, finition normale, version exacte du deck.
+  function showAddCol(d) {
+    const n = nCards(d);
+    dialog(`Ajouter « ${d.name} » à ma collection`, `<p class="count">${n} cartes seront ajoutées à ta collection, en finition normale, dans la version exacte du deck. Elles s'ajoutent à celles que tu as déjà saisies.</p>
+      <p class="col-muted">À faire une fois par deck acheté. Pour corriger ensuite une quantité (une carte foil, par exemple), ouvre la carte.${d.unknown.length ? ` ${d.unknown.length} carte(s) introuvable(s) dans la base ne seront pas ajoutées.` : ''}</p>
+      <div class="dk-actions"><button type="button" class="primary" data-dkaddcolok="${esc(d.id)}">Ajouter les ${n} cartes</button><button type="button" class="pill glass" id="dkDlgCancel">Annuler</button></div>`);
+  }
+  let adding = false;
+  async function addToCollection(d) {
+    if (adding) return; adding = true;
+    const b = document.querySelector('[data-dkaddcolok]'); if (b) { b.disabled = true; b.textContent = 'Ajout en cours…'; }
+    const me = uid(), add = new Map(), put = (id, n) => add.set(id, (add.get(id) || 0) + n);
+    if (d.legend_id) put(d.legend_id, 1);
+    for (const [k, n] of d.cards) put(k.split('|')[1], n);
+    try {
+      await C.refreshCollection();          // quantités à jour avant l'ajout
+      const now = new Date().toISOString();
+      const rows = [...add].map(([card_id, n]) => ({ user_id: me, card_id, finish: 'normale', quantity: Math.min(999, C.qtyOf(me, card_id, 'normale') + n), updated_at: now }));
+      const { error } = await sb.from('collection').upsert(rows, { onConflict: 'user_id,card_id,finish' });
+      if (error) throw error;
+      await C.refreshCollection();
+      closeDialog();
+      window.RIFT.toast(`${nCards(d)} cartes ajoutées à ta collection (${d.name}).`);
+      window.RIFT.emit('collection');
+    } catch (err) {
+      console.error(err);
+      window.RIFT.toast('Ajout impossible : ' + (err.message || err));
+      try { await C.refreshCollection(); window.RIFT.emit('collection'); } catch (e) {}
+      if (b) { b.disabled = false; b.textContent = 'Réessayer'; }
+    } finally { adding = false; }
   }
   async function copyDeck(src, prefix = 'Copie de ') {
     try {
@@ -634,7 +708,7 @@
     const id = window.RIFT.params().get('id');
     $('#dkHead').hidden = !!id;
     if (!id) { V.deck = null; $('#dkBody').innerHTML = library(); return; }
-    const src = V.decks.find(x => x.id === id);
+    const src = findDeck(id);
     if (!src) { $('#dkBody').innerHTML = '<p class="empty">Deck introuvable : il a peut-être été supprimé. <a href="#/decks">Retour aux decks</a></p>'; return; }
     if (!V.deck || V.deck.id !== id) {
       V.deck = { ...src, cards: new Map(src.cards), saved: { cards: new Map(src.cards) } };
@@ -665,12 +739,14 @@
   document.addEventListener('click', async e => {
     const b = e.target.closest('button, .overlay'); if (!b || $('#page-decks').hidden) return;
     const a = b.dataset;
-    if (b.id === 'dkOverlay' || b.id === 'dkDlgClose') { closeDialog(); return; }
+    if (b.id === 'dkOverlay' || b.id === 'dkDlgClose' || b.id === 'dkDlgCancel') { if (!adding) closeDialog(); return; }
     if (a.dktab) { V.tab = a.dktab; $('#dkBody').innerHTML = library(); }
     else if (a.dkfmt) { V.fmt = a.dkfmt; $('#dkBody').innerHTML = library(); }
     else if (a.dkopen) { location.hash = '#/decks?id=' + a.dkopen; }
-    else if (a.dkcopy) { const d = V.decks.find(x => x.id === a.dkcopy); if (d) copyDeck(d); }
-    else if (a.dkexport) { const d = V.decks.find(x => x.id === a.dkexport); if (d) showExport(d); }
+    else if (a.dkcopy) { const d = findDeck(a.dkcopy); if (d) copyDeck(d, d.official ? '' : undefined); }
+    else if (a.dkexport) { const d = findDeck(a.dkexport); if (d) showExport(d); }
+    else if (a.dkaddcol) { const d = findDeck(a.dkaddcol); if (d) showAddCol(d); }
+    else if (a.dkaddcolok) { const d = findDeck(a.dkaddcolok); if (d) addToCollection(d); }
     else if (a.dkadd) addCard(a.dkadd);
     else if (a.dkstep) step(a.key, +a.dkstep);
     else if (a.dkpanel) { V.panel = a.dkpanel === 'construction' ? 'cartes' : a.dkpanel; refreshEditor('all'); }
@@ -687,7 +763,7 @@
       else if (act === 'back') { location.hash = '#/decks'; }
       else if (act === 'unlegend') { V.deck.legend_id = null; V.pool.type = 'legend'; changed(true); }
       else if (act === 'poolmore') { V.pool.shown += 60; $('#dkPool').innerHTML = poolHtml(); }
-      else if (act === 'copy') { await flush(); copyDeck(V.deck); }
+      else if (act === 'copy') { await flush(); copyDeck(V.deck, V.deck.official ? '' : undefined); }
       else if (act === 'duplicate') { await flush(); copyDeck(V.deck); }
       else if (act === 'export') showExport(V.deck);
       else if (act === 'delete') deleteDeck();
@@ -726,7 +802,7 @@
       }
       render();
     },
-    reset() { V.loaded = false; V.decks = []; V.deck = null; CHAMP_TAGS = null; $('#dkBody').innerHTML = ''; },
+    reset() { V.loaded = false; V.decks = []; V.deck = null; CHAMP_TAGS = null; PRECONS = null; $('#dkBody').innerHTML = ''; },
   };
   // Outils exposés pour les contrôles (console)
   // Formats où une carte est interdite (export de collection pour Claude)
@@ -735,5 +811,5 @@
     if (is(c, 'legend') && (BAN2V2.has(banKey(fullName(c))) || BAN2V2.has(banKey(shortName(c))))) return ['2v2'];
     return [];
   }
-  window.RIFT.decks = { V, legality, parseText, exportText, fullName, nameKey, isToken, bannedIn, legendTag, compat, value, entries, createDeck, STATUS, FORMATS, ZNOM, BANS_DATE };
+  window.RIFT.decks = { V, legality, precons, findDeck, parseText, exportText, fullName, nameKey, isToken, bannedIn, legendTag, compat, value, entries, createDeck, STATUS, FORMATS, ZNOM, BANS_DATE };
 })();

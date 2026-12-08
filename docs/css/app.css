@@ -267,6 +267,7 @@ h1{font-size:var(--fs-h1);line-height:1.05;font-weight:600;letter-spacing:-.055e
 
 /* ---------- Decks (phase 7, prototype V8 section Decks) ---------- */
 .col-tabs .n{font-size:11px;opacity:.7;margin-left:4px;font-variant-numeric:tabular-nums}
+.dk-off-intro{margin:0 0 14px;max-width:760px}
 .dk-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:16px}
 .dk-tile{display:flex;gap:16px;padding:16px;border-radius:var(--r-panel);min-width:0}
 .dk-tile-art{width:96px;flex:none;background:none;padding:0;align-self:start}
