@@ -1,4 +1,11 @@
-// Rift+ — plateau de jeu en ligne, étape 2 (2026-12-12) : le plateau.
+// Rift+ — plateau de jeu en ligne. Étape 2 (2026-12-12) : le plateau ; étape A (2026-12-13) : affichage V2.
+// Affichage V2 (cahier des charges validé le 2026-12-12, 23 h 45, d'après le visuel ChatGPT de Bastien) : plein écran 16:9 sans
+// défilement, dégradés, main adverse en haut, base adverse / champ 1 / champ 2 / sa base au centre, sa main en éventail ;
+// colonne gauche : score adverse, runes adverses, suivi du tour, son bloc joueur ; colonne droite : icônes, bloc adverse,
+// Chaîne, « Passer le tour », ses runes, son score. Runes en compteurs par domaine, score de 0 à 8.
+// Choix de Bastien pour l'étape A (2026-12-13) : score, tours, chaîne et runes en affichage seul (le moteur les tiendra) ;
+// piocher, canaliser, redresser deviendront automatiques avec le moteur. D'ici là, les gestes de l'étape 2 restent
+// disponibles (clic sur les piles, menus, bouton « … » du bloc joueur).
 // Choix de Bastien : disposition classique (adversaire en haut, les 2 champs de bataille au milieu, ta main en bas) ;
 // glisser-déposer pour déplacer, clic = épuiser / redresser, clic droit = menu ; chacun ne touche que ses cartes ;
 // pioche, canalisation, cartes face cachée, équipements attachés, voir le dessus du deck, révéler une carte de la main.
@@ -11,7 +18,7 @@
   const esc = C.esc;
 
   let dragId = null;   // carte en cours de glisser
-  const P = { g: null, host: null, st: null, players: [], seq: -1, channel: null, menu: null, attach: null, viewer: null, peek: null, busy: 0, loadTimer: null };
+  const P = { g: null, host: null, st: null, players: [], seq: -1, channel: null, menu: null, attach: null, viewer: null, peek: null, busy: 0, loadTimer: null, online: new Set(), abandon: false };
   const PLATEAU = ['base', 'runes', 'champ_bataille', 'legende', 'champion'];
   const ZONE = { main: 'main', base: 'base', runes: 'runes', champ_bataille: 'champ de bataille', champion: 'zone du Champion', defausse: 'défausse', bannissement: 'bannissement', deck: 'deck', deck_runes: 'deck de runes', legende: 'Légende' };
 
@@ -50,10 +57,19 @@
 
   function subscribe(id) {
     unsubscribe();
-    P.channel = sb.channel('rift-plateau-' + id)
+    // Présence « En ligne » : Supabase Realtime (Presence), une clé par compte connecté à la partie.
+    const ch = P.channel = sb.channel('rift-plateau-' + id, { config: { presence: { key: me() } } })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'game_sync', filter: 'game_id=eq.' + id },
         m => { if (!P.busy && (m.new?.seq ?? Infinity) > P.seq) loadSoon(); })
-      .subscribe(status => { if (status === 'SUBSCRIBED') loadSoon(); });   // reprise après une coupure
+      .on('presence', { event: 'sync' }, () => {
+        const on = new Set(Object.keys(ch.presenceState() || {}));
+        if ([...on].sort().join() !== [...P.online].sort().join()) { P.online = on; render(); }
+      })
+      .subscribe(status => {
+        if (status !== 'SUBSCRIBED') return;
+        loadSoon();                                                         // reprise après une coupure
+        Promise.resolve(ch.track({ depuis: new Date().toISOString() })).catch(() => {});
+      });
   }
   function unsubscribe() { if (P.channel) { sb.removeChannel(P.channel); P.channel = null; } }
 
@@ -79,7 +95,7 @@
     });
   const exhaust = gc => act('partie_epuiser', { p_card: gc.id, p_epuise: !gc.exhausted }, () => { gc.exhausted = !gc.exhausted; });
 
-  // ---------- Rendu ----------
+  // ---------- Rendu (affichage V2, étape A) ----------
   const art = (c, cls = '') => `<span class="art ${cls}${c?.image_url ? '' : ' noimg'}">${c?.image_url ? `<img src="${esc(C.thumb(c.image_url))}" data-full="${esc(c.image_url)}" alt="" loading="lazy" draggable="false" onerror="riftImgFallback(this)" onload="riftImgLoaded(this)">` : ''}<span class="pl-name">${esc(c?.name_en || '')}</span></span>`;
   const back = (cls = '') => `<span class="pl-back ${cls}"><b>R+</b></span>`;
 
@@ -99,78 +115,178 @@
   }
   const units = list => list.filter(x => !x.att || !byId(x.att) || byId(x.att).zone !== x.zone).map(unitEl).join('');
 
+  const LIBD = Object.fromEntries((window.LIB?.domaines || []).map(d => [d.id, d]));
+  const domColor = d => `var(${LIBD[d]?.couleur || '--muted'})`;
+  const ico = (d, cls = '') => `<svg class="pl-ico ${cls}" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+  const I = {
+    journal: '<path d="M5 3h11l3 3v15H5z"/><path d="M9 9h7M9 13h7M9 17h4"/>',
+    histo: '<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 8v4l3 2"/>',
+    reglages: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M4.9 4.9 7 7m10 10 2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>',
+    quitter: '<path d="M14 4h5v16h-5"/><path d="M10 8l-4 4 4 4M6 12h10"/>',
+    couronne: '<path d="m3 8 4 4 5-7 5 7 4-4-2 11H5z"/>',
+    chaine: '<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/>',
+    passer: '<path d="m5 6 6 6-6 6M12 6l6 6-6 6"/>',
+    etoile: '<path d="M12 3c.6 4.6 2.4 6.4 7 7-4.6.6-6.4 2.4-7 7-.6-4.6-2.4-6.4-7-7 4.6-.6 6.4-2.4 7-7z"/>',
+    defausse: '<rect x="4" y="6" width="11" height="15" rx="2"/><path d="M9 3h9a2 2 0 0 1 2 2v12"/>',
+    bannis: '<circle cx="12" cy="12" r="8"/><path d="m6.5 6.5 11 11"/>',
+    plus: '<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>',
+  };
+  const PHASES = ['Réveil', 'Début', 'Canalisation', 'Pioche', 'Action', 'Fin'];
+  const running = () => P.g?.status === 'en_cours';
+  const online = id => !!P.online?.has(id);
+
+  // Joueur : pseudo, présence, Légende et Champion dans deux cases côte à côte
+  function playerBlock(owner) {
+    const own = owner === me() && isPlayer(), drop = own && running() ? ' data-drop="champion"' : '';
+    const legend = of(owner, 'legende'), champ = of(owner, 'champion');
+    const on = online(owner);
+    return `<section class="pl-panel pl-player">
+        <div class="pl-player-top"><i class="pl-avatar" style="--d:${esc(profile(owner)?.couleur || 'var(--accent)')}">${pseudo(owner).slice(0, 1).toUpperCase()}</i>
+          <div class="pl-player-id"><b>${pseudo(owner)}${own ? ' <small>(toi)</small>' : ''}</b><span class="pl-online${on ? ' on' : ''}"><i></i>${on ? 'En ligne' : 'Hors ligne'}</span></div>
+          ${own && running() ? `<button type="button" class="pl-round" data-pl="outils" title="Actions manuelles (en attendant le moteur de règles)">${ico(I.plus)}</button>` : ''}
+          ${P.g?.first_player === owner ? '<span class="pl-tag" title="Premier joueur (tiré au sort)">1er</span>' : ''}</div>
+        <div class="pl-lc">
+          <div class="pl-slot"><span class="pl-slot-l">${ico(I.couronne)}Légende</span><div class="pl-slot-c">${legend.map(x => cardEl(x)).join('') || '<span class="pl-hint">—</span>'}</div></div>
+          <div class="pl-slot"${drop}><span class="pl-slot-l">${ico(I.couronne)}Champion</span><div class="pl-slot-c">${champ.map(unitEl).join('') || '<span class="pl-hint">En jeu</span>'}</div></div>
+        </div></section>`;
+  }
+
+  // Runes : un compteur par domaine, prêtes / épuisées (affichage seul ; le moteur les fera varier)
+  function runesPanel(owner, title) {
+    const list = of(owner, 'runes'), own = owner === me() && isPlayer() && running();
+    const lg = card(of(owner, 'legende')[0]?.card);
+    const doms = [...new Set([...(lg?.domains || []), ...list.flatMap(x => card(x.card)?.domains || [])])];
+    const n = (d, ex) => list.filter(x => (card(x.card)?.domains || []).includes(d) && !!x.exhausted === ex).length;
+    const box = (d, ex) => `<div class="pl-rune${ex ? ' ex' : ''}" style="--d:${domColor(d)}" title="${esc(LIBD[d]?.nom || d)}${ex ? ' épuisées' : ' prêtes'}">
+        <span class="pl-rune-gem">${ico(LIBD[d]?.icone || '')}<b>${n(d, ex)}</b></span><span class="pl-rune-l">${esc(LIBD[d]?.nom || d)}${ex ? '<br>épuisée' : ''}</span></div>`;
+    return `<section class="pl-panel pl-runes"${own ? ' data-drop="runes"' : ''}><h4>${title}</h4>
+        <div class="pl-rune-row">${doms.map(d => box(d, false) + box(d, true)).join('') || '<span class="pl-hint">Aucune rune</span>'}</div></section>`;
+  }
+
+  // Score : compteur de 0 à 8 (affichage ; le moteur le tiendra à l'étape B)
+  function scorePanel(owner, title) {
+    const v = Math.max(0, Math.min(8, player(owner).points || 0));
+    return `<section class="pl-panel pl-score" title="${title} : ${v} point${v > 1 ? 's' : ''} sur 8">
+        <span class="pl-score-l">${title}</span><b class="pl-score-n">${v}<small>/8</small></b>
+        <span class="pl-pips">${Array.from({ length: 8 }, (_, i) => `<i class="${i < v ? 'on' : ''}"></i>`).join('')}</span></section>`;
+  }
+
+  function turnPanel() {
+    return `<section class="pl-panel pl-turnp" title="Tours et phases automatiques : étape B">
+        <h4 class="pl-pill-h">Tour —</h4>
+        <ol class="pl-phases">${PHASES.map(p => `<li>${p}</li>`).join('')}</ol>
+        <span class="pl-soon">Suivi automatique à l'étape B</span></section>`;
+  }
+  function chainPanel() {
+    return `<section class="pl-panel pl-chain" title="Chaîne et priorité : étape D">
+        <h4>${ico(I.chaine)}Chaîne</h4>
+        <div class="pl-chain-box">${ico(I.etoile, 'big')}<span>Aucun effet en attente</span><span class="pl-soon">Active à l'étape D</span></div></section>`;
+  }
+
   function pile(owner, zone, n, label) {
-    const own = owner === me() && isPlayer() && P.g?.status === 'en_cours';
+    const own = owner === me() && isPlayer() && running();
     const list = of(owner, zone), top = list[list.length - 1];
     const count = zone === 'deck' || zone === 'deck_runes' ? n : list.length;
-    const face = zone === 'deck' ? back() : zone === 'deck_runes' ? back('rune') : top ? (top.card ? art(card(top.card)) : back()) : '<span class="pl-empty"></span>';
+    const face = zone === 'deck' ? back() : zone === 'deck_runes' ? back('rune')
+      : top ? (top.card ? art(card(top.card)) : back()) : `<span class="pl-empty">${ico(zone === 'defausse' ? I.defausse : I.bannis)}</span>`;
     const act = own ? (zone === 'deck' ? 'Clic : piocher · clic droit : menu' : zone === 'deck_runes' ? 'Clic : canaliser' : 'Clic : voir les cartes') : (zone.startsWith('deck') ? '' : 'Clic : voir les cartes');
     return `<div class="pl-pile${own ? ' own' : ''}" data-pile="${zone}" data-owner="${owner}"${own ? ` data-drop="${zone}"` : ''} title="${label}${act ? ' — ' + act : ''}">
-        <div class="pl-pile-face">${face}</div><span class="pl-pile-n">${count}</span><span class="pl-pile-l">${label}</span></div>`;
+        <div class="pl-pile-face">${face}<span class="pl-pile-n">${count}</span></div><span class="pl-pile-l">${label}</span></div>`;
+  }
+  function piles(owner) {
+    const p = player(owner);
+    return `<div class="pl-piles">${pile(owner, 'defausse', 0, 'Défausse')}${pile(owner, 'deck', p.deck_count || 0, 'Deck')}${pile(owner, 'bannissement', 0, 'Bannis')}${pile(owner, 'deck_runes', p.rune_deck_count || 0, 'Runes')}</div>`;
   }
 
-  function side(owner, pos) {
+  function baseRow(owner, pos) {
     const own = owner === me() && isPlayer();
-    const p = player(owner), drop = z => own && P.g?.status === 'en_cours' ? ` data-drop="${z}"` : '';
-    const legend = of(owner, 'legende'), champ = of(owner, 'champion');
-    const hand = of(owner, 'main');
-    const hidden = Math.max(0, (p.hand_count || 0) - (own ? 0 : hand.length));
-    const handRow = own
-      ? `<div class="pl-hand"${drop('main')}><span class="pl-zl">Ta main · ${hand.length}</span><div class="pl-row">${hand.map(x => cardEl(x)).join('') || '<span class="pl-hint">Main vide</span>'}</div></div>`
-      : `<div class="pl-hand opp"><span class="pl-zl">Main de ${pseudo(owner)} · ${p.hand_count || 0}</span><div class="pl-row">${hand.map(x => cardEl(x)).join('')}${Array.from({ length: hidden }, () => `<div class="pl-card mini">${back()}</div>`).join('')}</div></div>`;
-    const zones = `<div class="pl-zones">
-        <div class="pl-z pl-fixed"><span class="pl-zl">Légende</span><div class="pl-row">${legend.map(x => cardEl(x)).join('')}</div></div>
-        <div class="pl-z pl-fixed"${drop('champion')}><span class="pl-zl">Champion</span><div class="pl-row">${champ.map(unitEl).join('') || '<span class="pl-hint">—</span>'}</div></div>
-        <div class="pl-z pl-base"${drop('base')}><span class="pl-zl">Base${own ? '' : ' de ' + pseudo(owner)}</span><div class="pl-row">${units(of(owner, 'base')) || '<span class="pl-hint">Vide</span>'}</div></div>
-        <div class="pl-z pl-runes"${drop('runes')}><span class="pl-zl">Runes · ${of(owner, 'runes').filter(x => !x.exhausted).length} / ${of(owner, 'runes').length} prêtes</span><div class="pl-row">${of(owner, 'runes').map(x => cardEl(x)).join('') || '<span class="pl-hint">—</span>'}</div></div>
-        <div class="pl-piles">${pile(owner, 'deck', p.deck_count || 0, 'Deck')}${pile(owner, 'deck_runes', p.rune_deck_count || 0, 'Runes')}${pile(owner, 'defausse', 0, 'Défausse')}${pile(owner, 'bannissement', 0, 'Bannis')}</div>
-      </div>`;
-    const head = `<div class="pl-who"><span class="who"><i class="dot" style="--d:${esc(profile(owner)?.couleur || 'var(--line)')}"></i>${pseudo(owner)}</span>${own ? '<span class="num">toi</span>' : ''}${P.g.first_player === owner ? '<span class="dk-badge legal">A commencé</span>' : ''}</div>`;
-    return `<div class="pl-side ${pos}">${pos === 'top' ? head + handRow + zones : head + zones + handRow}</div>`;
+    const drop = own && running() ? ' data-drop="base"' : '';
+    const label = own ? 'Ta base' : isPlayer() ? 'Base adverse' : 'Base de ' + pseudo(owner);
+    return `<div class="pl-baserow ${pos}">${piles(owner)}
+        <div class="pl-zone pl-base ${pos}"${drop}><span class="pl-label">${label}</span>
+          <div class="pl-row">${units(of(owner, 'base'))}</div></div></div>`;
   }
 
-  function bfCol(bf, i) {
+  function bfBand(bf, i) {
     const b = bottomId(), t = topId(), at = owner => of(owner, 'champ_bataille').filter(x => x.bf === bf.id);
-    const drop = isPlayer() && P.g?.status === 'en_cours' ? ` data-drop="champ_bataille" data-bf="${bf.id}"` : '';
-    return `<div class="pl-bf"${drop}>
-        <div class="pl-row pl-bf-units top">${units(at(t))}</div>
-        <div class="pl-bf-card"><div class="pl-card bfc" data-gc="${bf.id}" title="${esc(card(bf.card)?.name_en || '')}">${art(card(bf.card), 'big')}</div><span class="pl-zl">${bfLabel(bf)} · apporté par ${pseudo(bf.owner)}</span></div>
-        <div class="pl-row pl-bf-units bottom">${units(at(b))}</div>
+    const drop = isPlayer() && running() ? ` data-drop="champ_bataille" data-bf="${bf.id}"` : '';
+    return `<div class="pl-zone pl-bf n${i + 1}"${drop}>
+        <div class="pl-bf-card"><div class="pl-card bfc" data-gc="${bf.id}" title="${bfLabel(bf)} — apporté par ${pseudo(bf.owner)}">${art(card(bf.card), 'big landscape')}</div></div>
+        <div class="pl-bf-half top">${units(at(t))}</div>
+        <span class="pl-label">Champ de bataille ${i + 1} · ${bfLabel(bf)}</span>
+        <div class="pl-bf-half bottom">${units(at(b))}</div>
       </div>`;
   }
 
-  function toolbar() {
-    if (!isPlayer() || P.g?.status !== 'en_cours') return `<div class="pl-tools"><span class="col-muted">${isPlayer() ? 'Partie terminée : plateau figé.' : 'Tu regardes : la main et les decks restent cachés.'}</span></div>`;
-    return `<div class="pl-tools">
-        <button type="button" class="pill glass" data-pl="piocher">Piocher</button>
-        <button type="button" class="pill glass" data-pl="canaliser">Canaliser une rune</button>
-        <button type="button" class="pill glass" data-pl="redresser">Redresser tout</button>
-        <button type="button" class="pill glass" data-pl="voir">Voir le dessus du deck</button>
-        <span class="col-muted pl-help">Glisser pour déplacer · clic : épuiser / redresser · clic droit : menu</span>
-      </div>`;
+  // Mains : la sienne en éventail (coût dans une pastille de la couleur du domaine), dos des cartes adverses en haut
+  function cost(c) {
+    if (!c) return '';
+    const d = c.domains?.[0] || 'colorless';
+    return `${c.energy != null ? `<span class="pl-cost" style="--d:${domColor(d)}">${c.energy}</span>` : ''}${c.power ? `<span class="pl-cost pw" style="--d:${domColor(d)}" title="Coût en puissance">${c.power}</span>` : ''}`;
+  }
+  function fan(list, opp, hidden = 0) {
+    const items = opp ? [...list.map(x => cardEl(x)), ...Array.from({ length: hidden }, () => `<div class="pl-card">${back()}</div>`)]
+      : list.map(x => cardEl(x, cost(card(x.card))));
+    const n = items.length, mid = (n - 1) / 2;
+    if (!n) return '';
+    // écart entre deux cartes (en hauteur de plateau) : resserré quand la main grossit
+    const st = opp ? Math.min(opp === 'spect' ? 7 : 5.5, (opp === 'spect' ? 60 : 50) / Math.max(1, n - 1)) : Math.min(12.5, 95 / Math.max(1, n - 1));
+    return `<div class="pl-fan" style="--st:${st.toFixed(2)}cqh">${items.map((h, i) => `<div class="pl-fan-c" style="--k:${(i - mid).toFixed(2)};--a:${Math.abs(i - mid).toFixed(2)};z-index:${i + 1}">${h}</div>`).join('')}</div>`;
+  }
+  function handTop(owner) {
+    const p = player(owner), list = of(owner, 'main'), hidden = Math.max(0, (p.hand_count || 0) - list.length);
+    return `<div class="pl-hand opp" title="Main de ${pseudo(owner)} : ${p.hand_count || 0} carte(s)">${fan(list, true, hidden)}<span class="pl-hand-n">${p.hand_count || 0}</span></div>`;
+  }
+  function handBottom(owner) {
+    const own = owner === me() && isPlayer();
+    if (!own) { const p = player(owner); return `<div class="pl-hand spect">${fan([], 'spect', p.hand_count || 0)}<span class="pl-hand-n">${p.hand_count || 0}</span></div>`; }
+    const list = of(owner, 'main');
+    return `<div class="pl-hand mine"${running() ? ' data-drop="main"' : ''}>${fan(list, false) || '<span class="pl-hint">Main vide</span>'}<span class="pl-hand-n">${list.length}</span></div>`;
+  }
+
+  function topIcons() {
+    return `<div class="pl-icons">
+        <button type="button" class="pl-round" disabled title="Journal de la partie : étape B">${ico(I.journal)}</button>
+        <button type="button" class="pl-round" disabled title="Historique des actions : étape B">${ico(I.histo)}</button>
+        <button type="button" class="pl-round" data-pl="reglages" title="Réglages">${ico(I.reglages)}</button>
+        <button type="button" class="pl-round" data-pl="quitter" title="Quitter le plateau (retour aux parties ; la partie continue)">${ico(I.quitter)}</button></div>`;
+  }
+
+  function banner() {
+    if (P.g?.status === 'en_cours') return isPlayer() ? '' : `<div class="pl-banner">Tu regardes la partie : mains et decks restent cachés.</div>`;
+    const w = P.g?.winner;
+    return `<div class="pl-banner end">Partie terminée${w ? ` · victoire de ${pseudo(w)}` : ''} — plateau figé.</div>`;
   }
 
   function render() {
     const host = P.host; if (!host || !host.isConnected) return;
     if (dragId) { P.pending = true; return; }       // pas de nouveau rendu pendant un glisser (il serait annulé)
     P.pending = false;
-    if (!P.st) { host.innerHTML = '<p class="count">Chargement du plateau…</p>'; return; }
-    const bfs = battlefields();
-    host.innerHTML = `${toolbar()}
-      ${P.attach ? `<div class="pl-attach glass">Clique sur une de tes unités pour y attacher <b>${esc(card(byId(P.attach)?.card)?.name_en || 'l\'équipement')}</b>. <button type="button" class="link-btn" data-pl="noattach">Annuler (Échap)</button></div>` : ''}
-      <div class="pl">
-        ${side(topId(), 'top')}
-        <div class="pl-bfs">${bfs.map(bfCol).join('')}</div>
-        ${side(bottomId(), 'bottom')}
+    if (!P.st) { host.innerHTML = '<div class="pl-stage"><p class="pl-loading">Chargement du plateau…</p></div>'; return; }
+    const bfs = battlefields(), b = bottomId(), t = topId();
+    host.innerHTML = `<div class="pl-stage"><div class="pl-board">
+        <div class="pl-col left">${scorePanel(t, isPlayer() ? 'Score adverse' : 'Score de ' + pseudo(t))}${runesPanel(t, isPlayer() ? 'Runes adverses' : 'Runes de ' + pseudo(t))}${turnPanel()}${playerBlock(b)}</div>
+        <div class="pl-center">
+          ${handTop(t)}
+          ${baseRow(t, 'top')}
+          ${bfs.map(bfBand).join('')}
+          ${baseRow(b, 'bottom')}
+          ${handBottom(b)}
+        </div>
+        <div class="pl-col right">${topIcons()}${playerBlock(t)}${chainPanel()}
+          <button type="button" class="pl-pass" disabled title="Passer le tour : étape B">${ico(I.passer)}Passer le tour</button>
+          ${runesPanel(b, isPlayer() ? 'Tes runes' : 'Runes de ' + pseudo(b))}${scorePanel(b, isPlayer() ? 'Ton score' : 'Score de ' + pseudo(b))}</div>
+        ${banner()}
+        ${P.attach ? `<div class="pl-attach">Clique sur une de tes unités pour y attacher <b>${esc(card(byId(P.attach)?.card)?.name_en || 'l\'équipement')}</b>. <button type="button" class="link-btn" data-pl="noattach">Annuler (Échap)</button></div>` : ''}
+        <aside class="pl-preview" hidden></aside>
       </div>
-      <aside class="pl-preview glass" hidden></aside>
-      ${P.viewer ? viewerEl() : ''}${P.peek ? peekEl() : ''}${P.menu ? menuEl() : ''}`;
+      ${P.viewer ? viewerEl() : ''}${P.peek ? peekEl() : ''}${P.menu ? menuEl() : ''}</div>`;
   }
 
   // ---------- Défausse et bannissement : liste des cartes ----------
   function viewerEl() {
     const { owner, zone } = P.viewer, list = of(owner, zone).slice().reverse();
-    return `<div class="pl-viewer glass" role="dialog" aria-label="${ZONE[zone]}">
+    return `<div class="pl-viewer" role="dialog" aria-label="${ZONE[zone]}">
         <div class="pl-viewer-top"><b>${zone === 'defausse' ? 'Défausse' : 'Bannissement'} de ${pseudo(owner)} · ${list.length}</b><button type="button" class="link-btn" data-pl="closeviewer">Fermer</button></div>
         <p class="col-muted">${owner === me() && isPlayer() ? 'Glisse une carte vers le plateau ou clic droit pour le menu.' : 'Dernière carte arrivée en premier.'}</p>
         <div class="pl-row wrap">${list.map(x => cardEl(x)).join('') || '<span class="pl-hint">Aucune carte</span>'}</div></div>`;
@@ -179,10 +295,10 @@
   // ---------- Voir le dessus du deck ----------
   function peekEl() {
     const k = P.peek;
-    if (!k.list) return `<div class="pl-modal-bg"><div class="pl-peek glass" role="dialog">
+    if (!k.list) return `<div class="pl-modal-bg"><div class="pl-peek" role="dialog">
         <h3>Voir le dessus du deck</h3><label class="pl-n">Nombre de cartes <input type="number" id="plPeekN" min="1" max="10" value="${k.n || 3}"></label>
         <div class="jr-actions"><button type="button" class="primary" data-pl="peekgo">Regarder</button><button type="button" class="pill glass" data-pl="peekno">Annuler</button></div></div></div>`;
-    return `<div class="pl-modal-bg"><div class="pl-peek glass" role="dialog">
+    return `<div class="pl-modal-bg"><div class="pl-peek" role="dialog">
         <h3>Dessus de ton deck</h3><p class="col-muted">Haut de la liste = dessus du deck. Range chaque carte dessus ou dessous, dans l'ordre voulu ; l'adversaire ne voit rien.</p>
         <div class="pl-peek-list">${k.list.map((x, i) => `<div class="pl-peek-item${x.bas ? ' bas' : ''}">
             <span class="pl-peek-i">${i + 1}</span><div class="pl-card" data-peek="${x.id}">${art(card(x.card))}</div>
@@ -226,14 +342,20 @@
   function pileItems(zone) {
     if (zone === 'deck') return [['Piocher', 'piocher'], ['Voir le dessus du deck…', 'voir']];
     if (zone === 'deck_runes') return [['Canaliser une rune', 'canaliser']];
+    if (zone === 'outils') return [['Piocher', 'piocher'], ['Canaliser une rune', 'canaliser'], ['Redresser tout', 'redresser'], ['Voir le dessus du deck…', 'voir']];
+    if (zone === 'reglages') return [
+      [document.fullscreenElement ? 'Quitter le plein écran du navigateur' : 'Plein écran du navigateur', 'pleinecran'],
+      ...(isPlayer() && running() ? [[P.abandon ? 'Confirmer l\'abandon' : 'Abandonner la partie', 'abandon']] : []),
+      ['Quitter le plateau (la partie continue)', 'quitter']];
     return [];
   }
   function menuEl() {
     const m = P.menu, items = m.gc ? menuItems(byId(m.gc) || {}) : pileItems(m.pile);
     if (!items.length) return '';
-    return `<div class="pl-menu glass" role="menu" style="left:${m.x}px;top:${m.y}px">${items.map(([l, a]) => `<button type="button" role="menuitem" data-plm="${a}">${l}</button>`).join('')}</div>`;
+    return `<div class="pl-menu" role="menu" style="left:${m.x}px;top:${m.y}px">${items.map(([l, a]) => `<button type="button" role="menuitem" data-plm="${a}"${a === 'abandon' && P.abandon ? ' class="danger"' : ''}>${l}</button>`).join('')}</div>`;
   }
   function openMenu(x, y, o) {
+    P.lastMenu = { x, y };
     P.menu = { x: Math.min(x, innerWidth - 250), y: Math.min(y, innerHeight - 40), ...o };
     render();
     const el = P.host.querySelector('.pl-menu');
@@ -259,6 +381,19 @@
   }
 
   async function tool(a) {
+    if (a !== 'abandon') P.abandon = false;
+    if (a === 'quitter') { location.hash = '#/jouer'; return; }
+    if (a === 'pleinecran') {
+      try { if (document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen(); } catch { window.RIFT.toast('Plein écran refusé par le navigateur (touche F11).'); }
+      return;
+    }
+    if (a === 'abandon') {
+      if (!P.abandon) { P.abandon = true; const m = P.lastMenu; if (m) openMenu(m.x, m.y, { pile: 'reglages' }); return; }
+      P.abandon = false;
+      const { error } = await sb.rpc('partie_quitter', { p_game: P.g.id });
+      if (error) window.RIFT.toast(error.message); else window.RIFT.toast('Partie abandonnée.');
+      window.RIFT.jouer?.refresh(); return;
+    }
     if (a === 'piocher') await act('partie_piocher', {});
     else if (a === 'canaliser') await act('partie_canaliser', {});
     else if (a === 'redresser') await act('partie_redresser_tout', {}, () => cards().forEach(c => { if (c.owner === me()) c.exhausted = false; }));
@@ -304,10 +439,10 @@
       if (!mine(gc) || (gc.zone === 'champ_bataille' && gc.bf == null) || gc.zone === 'legende') { e.preventDefault(); return; }
       dragId = gc.id; closeMenu(); preview(null);
       e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', 'rift-' + gc.id);
-      requestAnimationFrame(() => { el.classList.add('dragging'); host.querySelector('.pl')?.classList.add('is-dragging'); });
+      requestAnimationFrame(() => { el.classList.add('dragging'); host.querySelector('.pl-board')?.classList.add('is-dragging'); });
     });
     host.addEventListener('dragend', () => {
-      dragId = null; host.querySelectorAll('.dragging,.over').forEach(x => x.classList.remove('dragging', 'over')); host.querySelector('.pl')?.classList.remove('is-dragging');
+      dragId = null; host.querySelectorAll('.dragging,.over').forEach(x => x.classList.remove('dragging', 'over')); host.querySelector('.pl-board')?.classList.remove('is-dragging');
       if (P.pending) render();
     });
     host.addEventListener('dragover', e => {
@@ -372,7 +507,11 @@
 
   async function clickTool(t) {
     const a = t.dataset.pl, k = P.peek;
-    if (['piocher', 'canaliser', 'redresser', 'voir'].includes(a)) return tool(a);
+    if (['piocher', 'canaliser', 'redresser', 'voir', 'quitter'].includes(a)) return tool(a);
+    if (a === 'outils' || a === 'reglages') {
+      const r = t.getBoundingClientRect(); P.abandon = false;
+      return openMenu(a === 'reglages' ? r.right - 250 : r.left, r.bottom + 6, { pile: a });
+    }
     if (a === 'noattach') { P.attach = null; render(); }
     else if (a === 'closeviewer') { P.viewer = null; render(); }
     else if (a === 'peekno') { P.peek = null; render(); }
@@ -412,11 +551,12 @@
       P.g = g;
       if (!P.host) { P.host = document.createElement('div'); P.host.className = 'pl-host'; bind(P.host); }
       place.appendChild(P.host);
-      if (!same) { P.st = null; P.players = []; P.seq = -1; P.menu = P.attach = P.viewer = P.peek = null; subscribe(g.id); load(); }
+      document.body.classList.add('pl-on');            // barre de Rift+ masquée, pas de défilement
+      if (!same) { P.st = null; P.players = []; P.seq = -1; P.online = new Set(); P.abandon = false; P.menu = P.attach = P.viewer = P.peek = null; subscribe(g.id); load(); }
       render();
     },
     owns: (id, status) => P.g?.id === id && P.g.status === status && !!P.host?.isConnected,
-    unmount() { unsubscribe(); clearTimeout(P.loadTimer); P.g = null; P.st = null; P.host?.remove(); },
+    unmount() { unsubscribe(); clearTimeout(P.loadTimer); P.g = null; P.st = null; P.online = new Set(); P.host?.remove(); document.body.classList.remove('pl-on'); },
     reload: load,
   };
 })();
