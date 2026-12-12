@@ -410,6 +410,13 @@
     previewFor = gc.id;
     box.innerHTML = `<span class="art big"><img src="${esc(c.image_url)}" alt="" onload="riftImgLoaded(this)"></span><b>${esc(c.name_en)}</b>${gc.exhausted ? '<span class="col-muted">Épuisée</span>' : ''}`;
     box.hidden = false;
+    // Placé sur le panneau du suivi du tour (demande de Bastien, 2026-12-13), centré sur lui, sans sortir du plateau
+    const board = P.host.querySelector('.pl-board'), turn = P.host.querySelector('.pl-turnp');
+    if (board && turn) {
+      const b = board.getBoundingClientRect(), t = turn.getBoundingClientRect(), h = box.offsetHeight;
+      box.style.left = (t.left - b.left) + 'px';
+      box.style.top = Math.max(4, Math.min(b.height - h - 4, t.top - b.top + (t.height - h) / 2)) + 'px';
+    }
   }
 
   function dropTarget(el, gc) {
