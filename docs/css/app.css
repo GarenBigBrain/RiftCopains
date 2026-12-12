@@ -569,3 +569,49 @@ body.scanning{overflow:hidden}
 .scan-pick-item .art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .scan-pick-item b{display:block;font-size:13px}
 .scan-pick-item small{color:var(--muted);font-size:11px}
+
+/* ---------- Jouer : plateau en ligne, étape 1 salon (PC seulement, 2026-12-12) ---------- */
+.nav-play.has-badge:after{content:attr(data-badge);position:absolute;top:2px;right:0;bottom:auto;width:auto;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--dom-rouge);color:#fff;font-size:10px;font-weight:700;line-height:16px;text-align:center}
+#jrBody{display:grid;gap:16px}
+.jr-friends{display:flex;gap:10px;flex-wrap:wrap}
+.jr-friends .pill{color:var(--text);font-weight:600}
+.jr-friends .pill:disabled{opacity:.6;cursor:default}
+.jr-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:11px 0;border-top:1px solid var(--line)}
+.jr-row:first-of-type{border-top:0}
+.jr-row-main{display:grid;gap:3px;min-width:0}
+.jr-row-main b{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.jr-vs{color:var(--muted);font-size:11px;font-weight:400;margin:0 2px}
+.jr-vs.big{align-self:center;font-size:13px;text-align:center}
+.jr-count{font-size:11px;font-weight:700;color:#fff;background:var(--dom-rouge);border-radius:9px;padding:1px 7px}
+.jr-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.jr-actions .pill{color:var(--text);text-decoration:none}
+.jr-row .pill{color:var(--text);text-decoration:none;height:38px}
+.jr-foot{justify-content:flex-end}
+.jr-danger{background:var(--dom-rouge);color:#fff}
+.jr-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.jr-seats{display:grid;grid-template-columns:1fr auto 1fr;gap:16px;align-items:stretch}
+.jr-seat h2 .num{margin-left:2px}
+.jr-seat h2 .dk-badge{margin-left:auto}
+.jr-seat.first{box-shadow:0 0 0 1px var(--dom-vert),var(--shadow)}
+.jr-draw{display:grid;grid-template-columns:100px 196px;justify-content:start;gap:16px;align-items:end;margin:6px 0 10px}
+.jr-draw figure{margin:0;display:grid;gap:7px}
+.jr-draw figcaption{font-size:11px;color:var(--muted);line-height:1.35}
+.jr-draw figcaption b{color:var(--text);font-size:12px}
+.jr-art{background:none;padding:0;display:block;width:100%}
+.jr-art .art{transform:none}
+.jr-draw .bf .art{aspect-ratio:88/63}
+.jr-draw .bf .art img{inset:0;top:0;left:0;width:100%;height:100%;transform:none}
+.jr-decks{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
+.jr-deck{display:flex;align-items:center;gap:12px;padding:10px;border:1px solid var(--line);border-radius:14px;min-width:0}
+.jr-deck.chosen{border-color:var(--dom-vert)}
+.jr-deck.off{opacity:.62}
+.jr-deck-art{width:46px;flex:none}
+.jr-deck-art .art{transform:none;border-radius:6px}
+.jr-deck-body{flex:1;display:grid;gap:2px;min-width:0}
+.jr-deck-body b{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.jr-deck-body .col-muted{font-size:11px}
+.jr-why{font-size:11px;color:var(--dom-jaune);line-height:1.35}
+.jr-deck .pill{color:var(--text);height:36px}
+.jr-start p{margin:0 0 8px}
+@media (max-width:1100px){.jr-seats{grid-template-columns:1fr}.jr-vs.big{display:none}}
+@media (max-width:760px){.nav .nav-play{display:none}}

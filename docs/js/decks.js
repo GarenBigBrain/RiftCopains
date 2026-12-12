@@ -819,5 +819,5 @@
     if (is(c, 'legend') && (BAN2V2.has(banKey(fullName(c))) || BAN2V2.has(banKey(shortName(c))))) return ['2v2'];
     return [];
   }
-  window.RIFT.decks = { V, legality, precons, findDeck, parseText, exportText, fullName, nameKey, isToken, bannedIn, legendTag, compat, value, entries, createDeck, STATUS, FORMATS, ZNOM, BANS_DATE };
+  window.RIFT.decks = { V, load: loadDecks, legality, precons, findDeck, parseText, exportText, fullName, nameKey, isToken, bannedIn, legendTag, compat, value, entries, createDeck, STATUS, FORMATS, ZNOM, BANS_DATE };
 })();

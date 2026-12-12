@@ -6,15 +6,15 @@
 <meta name="robots" content="noindex, nofollow">
 <title>Rift+</title>
 <!-- Phase 9 : installation sur l'écran d'accueil (téléphone) -->
-<link rel="manifest" href="manifest.webmanifest?v=9.7">
+<link rel="manifest" href="manifest.webmanifest?v=9.8">
 <meta name="theme-color" content="#571348">
 <link rel="icon" type="image/png" sizes="48x48" href="img/icones/favicon-48.png">
 <link rel="apple-touch-icon" href="img/icones/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Rift+">
-<link rel="stylesheet" href="css/rift-tokens.css?v=9.7">
-<link rel="stylesheet" href="css/app.css?v=9.7">
+<link rel="stylesheet" href="css/rift-tokens.css?v=9.8">
+<link rel="stylesheet" href="css/app.css?v=9.8">
 <script>
   // Thème appliqué avant l'affichage pour éviter un flash (copie locale du thème enregistré dans le profil)
   try { const t = localStorage.getItem('rift-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
@@ -42,6 +42,7 @@
 <symbol id="ico-profile" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></symbol>
 <symbol id="ico-camera" viewBox="0 0 24 24"><path d="M3 8a2 2 0 0 1 2-2h2.5l1.5-2h6l1.5 2H19a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="4"/></symbol>
 <symbol id="ico-torch" viewBox="0 0 24 24"><path d="M8 2h8v4l-2 4v12h-4V10L8 6z"/><path d="M8 6h8"/></symbol>
+<symbol id="ico-play" viewBox="0 0 24 24"><path d="M14.5 17.5 3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2M9.5 17.5 21 6V3h-3L6.5 14.5M11 19l-6-6M8 16l-4 4M5 21l-2-2"/></symbol>
 <symbol id="ico-logout" viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3"/></symbol>
 </defs></svg>
 
@@ -54,6 +55,7 @@
     <a class="icon-btn" href="#/collection" data-route="collection" aria-label="Collection" data-tip="Collection"><svg><use href="#ico-collection"/></svg></a>
     <a class="icon-btn" href="#/decks" data-route="decks" aria-label="Decks" data-tip="Decks"><svg><use href="#ico-decks"/></svg></a>
     <a class="icon-btn" href="#/meta" data-route="meta" aria-label="Meta" data-tip="Meta"><svg><use href="#ico-meta"/></svg></a>
+    <a class="icon-btn nav-play" href="#/jouer" data-route="jouer" aria-label="Jouer" data-tip="Jouer"><svg><use href="#ico-play"/></svg></a>
   </nav>
   <div class="nav-end">
     <a class="icon-btn profile-btn" href="#/profil" data-route="profil" aria-label="Profil" data-tip="Profil"><svg><use href="#ico-profile"/></svg></a>
@@ -222,6 +224,20 @@
   </div>
 </section>
 
+<!-- Jouer : plateau en ligne (étape 1, salon ; PC seulement) -->
+<section id="page-jouer" class="screen" hidden>
+  <main class="wrap">
+    <div class="page-head">
+      <div>
+        <div class="eyebrow">Espace partagé</div>
+        <h1>Jouer</h1>
+        <p class="sub">Parties en ligne 1v1 entre vous quatre. Les règles s'appliquent comme à table ; le vocal se fait sur Discord.</p>
+      </div>
+    </div>
+    <div id="jrBody"><p class="count">Chargement…</p></div>
+  </main>
+</section>
+
 <!-- Profil -->
 <section id="page-profil" class="screen" hidden>
   <main class="wrap narrow">
@@ -265,17 +281,18 @@
 
 <div class="toast" id="toast" role="status" hidden></div>
 
-<script src="js/vendor/supabase.js?v=9.7"></script>
-<script src="js/config.js?v=9.7"></script>
-<script src="js/libelles.js?v=9.7"></script>
-<script src="js/app.js?v=9.7"></script>
-<script src="js/cartes.js?v=9.7"></script>
-<script src="js/collection.js?v=9.7"></script>
-<script src="js/profil.js?v=9.7"></script>
-<script src="js/precons.js?v=9.7"></script>
-<script src="js/decks.js?v=9.7"></script>
-<script src="js/meta.js?v=9.7"></script>
-<script src="js/accueil.js?v=9.7"></script>
-<script src="js/scanner.js?v=9.7"></script>
+<script src="js/vendor/supabase.js?v=9.8"></script>
+<script src="js/config.js?v=9.8"></script>
+<script src="js/libelles.js?v=9.8"></script>
+<script src="js/app.js?v=9.8"></script>
+<script src="js/cartes.js?v=9.8"></script>
+<script src="js/collection.js?v=9.8"></script>
+<script src="js/profil.js?v=9.8"></script>
+<script src="js/precons.js?v=9.8"></script>
+<script src="js/decks.js?v=9.8"></script>
+<script src="js/meta.js?v=9.8"></script>
+<script src="js/accueil.js?v=9.8"></script>
+<script src="js/jouer.js?v=9.8"></script>
+<script src="js/scanner.js?v=9.8"></script>
 </body>
 </html>
