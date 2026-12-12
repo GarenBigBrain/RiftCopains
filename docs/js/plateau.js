@@ -9,7 +9,12 @@
 // Choix de Bastien : disposition classique (adversaire en haut, les 2 champs de bataille au milieu, ta main en bas) ;
 // glisser-déposer pour déplacer, clic = épuiser / redresser, clic droit = menu ; chacun ne touche que ses cartes ;
 // pioche, canalisation, cartes face cachée, équipements attachés, voir le dessus du deck, révéler une carte de la main.
-// Pas de moteur de règles : les joueurs appliquent les règles eux-mêmes.
+// Étape B (2026-12-13) : moteur de règles 1 (supabase/migration_plateau_moteur.sql, Core Rules du 9 octobre 2026) :
+// main de 4 et mulligan, tours et phases automatiques (Réveil, Début, Canalisation, Pioche, Action, Fin), contrôle des
+// champs de bataille et points (tenue, conquête, dernier point, Burn Out), victoire, journal et historique.
+// Choix de Bastien (2026-12-13) : contrôle automatique (unités seules sur un champ), gestes manuels libres hors de son
+// tour jusqu'à l'étape D, deux listes (journal des événements, historique des gestes), score corrigé de ±1 avec « Forcer ».
+// Moteur dans la page : une action contraire aux règles est refusée avec sa raison et un bouton « Forcer » (notée au journal).
 // L'état vient de la base (partie_etat, supabase/migration_plateau_jeu.sql) ; chaque action passe par une fonction
 // de la base, et la page se met à jour quand game_sync.seq change (Supabase Realtime).
 (() => {
@@ -18,7 +23,8 @@
   const esc = C.esc;
 
   let dragId = null;   // carte en cours de glisser
-  const P = { g: null, host: null, st: null, players: [], seq: -1, channel: null, menu: null, attach: null, viewer: null, peek: null, busy: 0, loadTimer: null, online: new Set(), abandon: false };
+  const P = { g: null, host: null, st: null, players: [], seq: -1, channel: null, menu: null, attach: null, viewer: null, peek: null, busy: 0, loadTimer: null, online: new Set(), abandon: false,
+    force: null, log: null, mull: new Set(), passAsk: false, passTimer: null };
   const PLATEAU = ['base', 'runes', 'champ_bataille', 'legende', 'champion'];
   const ZONE = { main: 'main', base: 'base', runes: 'runes', champ_bataille: 'champ de bataille', champion: 'zone du Champion', defausse: 'défausse', bannissement: 'bannissement', deck: 'deck', deck_runes: 'deck de runes', legende: 'Légende' };
 
@@ -39,18 +45,32 @@
   const bfLabel = bf => esc(card(bf.card)?.name_en || 'champ de bataille');
   const player = id => P.players.find(p => p.user_id === id) || {};
   const mine = gc => gc && gc.owner === me() && isPlayer() && P.g?.status === 'en_cours';
+  // Moteur (étape B) : tour, phase, joueur actif
+  const eng = () => P.st?.game || {};
+  const engine = () => !!eng().phase;
+  const phase = () => eng().phase;
+  const myTurn = () => isPlayer() && eng().turn_player === me();
+  const PH = { mulligan: 'Mulligan', reveil: 'Réveil', debut: 'Début', canalisation: 'Canalisation', pioche: 'Pioche', action: 'Action', fin: 'Fin' };
+  // Gestes refusés par le moteur (raison) ; null = permis. Hors de son tour : libres jusqu'à l'étape D (choix de Bastien).
+  function refus(fn) {
+    if (!engine() || P.g?.status !== 'en_cours') return null;
+    if (phase() === 'mulligan' && fn !== 'partie_mulligan') return 'Mulligan en cours : garde ta main ou remplace des cartes d\'abord.';
+    if (fn === 'partie_redresser_tout') return 'Le redressement est automatique au début de ton tour (phase Réveil).';
+    return null;
+  }
 
   // ---------- Données ----------
   async function load() {
     const id = P.g?.id; if (!id) return;
     const [st, pl] = await Promise.all([
       sb.rpc('partie_etat', { p_game: id }),
-      sb.from('game_players').select('user_id,seat,deck_count,rune_deck_count,hand_count,points').eq('game_id', id),
+      sb.from('game_players').select('*').eq('game_id', id),
     ]);
     if (P.g?.id !== id) return;
     if (st.error) { window.RIFT.toast('Plateau illisible : ' + st.error.message); return; }
     if (pl.error) { window.RIFT.toast('Joueurs illisibles : ' + pl.error.message); return; }
     P.st = st.data; P.seq = st.data.seq; P.players = pl.data;
+    if (phase() !== 'mulligan') P.mull.clear();
     render();
   }
   const loadSoon = () => { clearTimeout(P.loadTimer); P.loadTimer = setTimeout(load, 120); };
@@ -74,8 +94,10 @@
   function unsubscribe() { if (P.channel) { sb.removeChannel(P.channel); P.channel = null; } }
 
   // Action : changement local immédiat, puis appel à la base ; état relu à la fin (ou en cas d'erreur).
-  async function act(fn, args, local) {
+  async function act(fn, args, local, forced = false) {
     closeMenu();
+    const why = !forced && refus(fn);
+    if (why) { P.force = { why, run: () => act(fn, args, local, true) }; render(); return null; }
     if (local) { local(); render(); }
     P.busy++;
     const { data, error } = await sb.rpc(fn, { p_game: P.g.id, ...args });
@@ -144,6 +166,7 @@
         <div class="pl-player-top"><i class="pl-avatar" style="--d:${esc(profile(owner)?.couleur || 'var(--accent)')}">${pseudo(owner).slice(0, 1).toUpperCase()}</i>
           <div class="pl-player-id"><b>${pseudo(owner)}${own ? ' <small>(toi)</small>' : ''}</b><span class="pl-online${on ? ' on' : ''}"><i></i>${on ? 'En ligne' : 'Hors ligne'}</span></div>
           ${own && running() ? `<button type="button" class="pl-round" data-pl="outils" title="Actions manuelles (en attendant le moteur de règles)">${ico(I.plus)}</button>` : ''}
+          ${running() && engine() && eng().turn_player === owner && phase() !== 'mulligan' ? `<span class="pl-tag turn" title="Joueur actif">${own ? 'À toi' : 'Son tour'}</span>` : ''}
           ${P.g?.first_player === owner ? '<span class="pl-tag" title="Premier joueur (tiré au sort)">1er</span>' : ''}</div>
         <div class="pl-lc">
           <div class="pl-slot"><span class="pl-slot-l">${ico(I.couronne)}Légende</span><div class="pl-slot-c">${legend.map(x => cardEl(x)).join('') || '<span class="pl-hint">—</span>'}</div></div>
@@ -163,19 +186,35 @@
         <div class="pl-rune-row">${doms.map(d => box(d, false) + box(d, true)).join('') || '<span class="pl-hint">Aucune rune</span>'}</div></section>`;
   }
 
-  // Score : compteur de 0 à 8 (affichage ; le moteur le tiendra à l'étape B)
+  // Score : compteur de 0 à 8, tenu par le moteur ; le sien se corrige de ±1 avec « Forcer » (clic)
   function scorePanel(owner, title) {
-    const v = Math.max(0, Math.min(8, player(owner).points || 0));
-    return `<section class="pl-panel pl-score" title="${title} : ${v} point${v > 1 ? 's' : ''} sur 8">
+    const v = Math.max(0, player(owner).points || 0), own = owner === me() && isPlayer() && running() && engine();
+    return `<section class="pl-panel pl-score${own ? ' own' : ''}"${own ? ' data-pl="score"' : ''} title="${title} : ${v} point${v > 1 ? 's' : ''} sur 8${own ? ' — clic : corriger (effet de carte joué à la main)' : ''}">
         <span class="pl-score-l">${title}</span><b class="pl-score-n">${v}<small>/8</small></b>
-        <span class="pl-pips">${Array.from({ length: 8 }, (_, i) => `<i class="${i < v ? 'on' : ''}"></i>`).join('')}</span></section>`;
+        <span class="pl-pips">${Array.from({ length: 8 }, (_, i) => `<i class="${i < Math.min(8, v) ? 'on' : ''}"></i>`).join('')}</span></section>`;
   }
 
   function turnPanel() {
-    return `<section class="pl-panel pl-turnp" title="Tours et phases automatiques : étape B">
-        <h4 class="pl-pill-h">Tour —</h4>
-        <ol class="pl-phases">${PHASES.map(p => `<li>${p}</li>`).join('')}</ol>
-        <span class="pl-soon">Suivi automatique à l'étape B</span></section>`;
+    if (!engine()) return `<section class="pl-panel pl-turnp"><h4 class="pl-pill-h">Tour —</h4>
+        <ol class="pl-phases">${PHASES.map(p => `<li>${p}</li>`).join('')}</ol><span class="pl-soon">Partie lancée avant le moteur</span></section>`;
+    const ph = phase(), tp = eng().turn_player, cur = PH[ph];
+    if (ph === 'mulligan') {
+      const waiting = P.players.filter(p => !p.mulligan_done).map(p => pseudo(p.user_id));
+      return `<section class="pl-panel pl-turnp" title="Mise en place : main de 4, mulligan de 2 cartes au plus">
+        <h4 class="pl-pill-h">Mise en place</h4>
+        <ol class="pl-phases"><li class="on">Mulligan</li>${PHASES.map(p => `<li>${p}</li>`).join('')}</ol>
+        <span class="pl-turn-who">${waiting.length ? 'En attente : ' + waiting.join(', ') : ''}</span></section>`;
+    }
+    const done = running();
+    return `<section class="pl-panel pl-turnp" title="Phases automatiques : Réveil, Début, Canalisation et Pioche se jouent seules au début du tour">
+        <h4 class="pl-pill-h">Tour ${eng().turn || '—'}</h4>
+        <span class="pl-turn-who${tp === me() && isPlayer() ? ' me' : ''}">${done ? (tp === me() && isPlayer() ? 'À toi de jouer' : 'Tour de ' + pseudo(tp)) : 'Partie terminée'}</span>
+        <ol class="pl-phases">${PHASES.map((p, i) => { const k = Object.keys(PH)[i + 1]; return `<li class="${done && PH[k] === cur ? 'on' : ''}${done && Object.keys(PH).indexOf(k) < Object.keys(PH).indexOf(ph) ? ' past' : ''}">${p}</li>`; }).join('')}</ol></section>`;
+  }
+  function passBtn() {
+    const can = running() && engine() && myTurn() && phase() === 'action';
+    const t = !isPlayer() ? 'Réservé aux joueurs' : !engine() ? 'Partie lancée avant le moteur de règles' : phase() === 'mulligan' ? 'Après le mulligan' : !myTurn() ? 'Ce n\'est pas ton tour' : 'Fin du tour, puis début du tour adverse (deux clics)';
+    return `<button type="button" class="pl-pass${P.passAsk && can ? ' ask' : ''}" data-pl="passer"${can ? '' : ' disabled'} title="${t}">${ico(I.passer)}${P.passAsk && can ? 'Confirmer : passer' : 'Passer le tour'}</button>`;
   }
   function chainPanel() {
     return `<section class="pl-panel pl-chain" title="Chaîne et priorité : étape D">
@@ -189,7 +228,7 @@
     const count = zone === 'deck' || zone === 'deck_runes' ? n : list.length;
     const face = zone === 'deck' ? back() : zone === 'deck_runes' ? back('rune')
       : top ? (top.card ? art(card(top.card)) : back()) : `<span class="pl-empty">${ico(zone === 'defausse' ? I.defausse : I.bannis)}</span>`;
-    const act = own ? (zone === 'deck' ? 'Clic : piocher · clic droit : menu' : zone === 'deck_runes' ? 'Clic : canaliser' : 'Clic : voir les cartes') : (zone.startsWith('deck') ? '' : 'Clic : voir les cartes');
+    const act = own ? (zone.startsWith('deck') ? 'Clic : menu (pioche et canalisation automatiques)' : 'Clic : voir les cartes') : (zone.startsWith('deck') ? '' : 'Clic : voir les cartes');
     return `<div class="pl-pile${own ? ' own' : ''}" data-pile="${zone}" data-owner="${owner}"${own ? ` data-drop="${zone}"` : ''} title="${label}${act ? ' — ' + act : ''}">
         <div class="pl-pile-face">${face}<span class="pl-pile-n">${count}</span></div><span class="pl-pile-l">${label}</span></div>`;
   }
@@ -207,13 +246,22 @@
           <div class="pl-row">${units(of(owner, 'base'))}</div></div></div>`;
   }
 
+  // Contrôle : moteur (champ « ctrl ») ; contesté quand les deux joueurs ont des unités face visible
+  function control(bf, at) {
+    if (!engine()) return { cls: '', txt: '' };
+    const units = o => at(o).some(x => !x.down && is(x, 'unit'));
+    if (units(bottomId()) && units(topId())) return { cls: ' contest', txt: 'Contesté' + (bf.ctrl ? ' · contrôlé par ' + pseudo(bf.ctrl) : '') };
+    if (!bf.ctrl) return { cls: '', txt: 'Libre' };
+    return { cls: bf.ctrl === bottomId() ? ' ctrl-b' : ' ctrl-t', txt: 'Contrôlé par ' + pseudo(bf.ctrl) };
+  }
   function bfBand(bf, i) {
     const b = bottomId(), t = topId(), at = owner => of(owner, 'champ_bataille').filter(x => x.bf === bf.id);
+    const k = control(bf, at);
     const drop = isPlayer() && running() ? ` data-drop="champ_bataille" data-bf="${bf.id}"` : '';
-    return `<div class="pl-zone pl-bf n${i + 1}"${drop}>
+    return `<div class="pl-zone pl-bf n${i + 1}${k.cls}"${drop}>
         <div class="pl-bf-card"><div class="pl-card bfc" data-gc="${bf.id}" title="${bfLabel(bf)} — apporté par ${pseudo(bf.owner)}">${art(card(bf.card), 'big landscape')}</div></div>
         <div class="pl-bf-half top">${units(at(t))}</div>
-        <span class="pl-label">Champ de bataille ${i + 1} · ${bfLabel(bf)}</span>
+        <span class="pl-label">${bfLabel(bf)}${k.txt ? ` · <i class="pl-ctrl">${k.txt}</i>` : ''}</span>
         <div class="pl-bf-half bottom">${units(at(b))}</div>
       </div>`;
   }
@@ -246,22 +294,24 @@
 
   function topIcons() {
     return `<div class="pl-icons">
-        <button type="button" class="pl-round" disabled title="Journal de la partie : étape B">${ico(I.journal)}</button>
-        <button type="button" class="pl-round" disabled title="Historique des actions : étape B">${ico(I.histo)}</button>
+        <button type="button" class="pl-round${P.log === 'journal' ? ' on' : ''}" data-pl="journal" title="Journal : événements de la partie (tours, points, mulligans, actions forcées)"${engine() ? '' : ' disabled'}>${ico(I.journal)}</button>
+        <button type="button" class="pl-round${P.log === 'histo' ? ' on' : ''}" data-pl="histo" title="Historique : tous les gestes en détail"${engine() ? '' : ' disabled'}>${ico(I.histo)}</button>
         <button type="button" class="pl-round" data-pl="reglages" title="Réglages">${ico(I.reglages)}</button>
         <button type="button" class="pl-round" data-pl="quitter" title="Quitter le plateau (retour aux parties ; la partie continue)">${ico(I.quitter)}</button></div>`;
   }
 
   function banner() {
     if (P.g?.status === 'en_cours') return isPlayer() ? '' : `<div class="pl-banner">Tu regardes la partie : mains et decks restent cachés.</div>`;
-    const w = P.g?.winner;
-    return `<div class="pl-banner end">Partie terminée${w ? ` · victoire de ${pseudo(w)}` : ''} — plateau figé.</div>`;
+    const w = P.g?.winner, sc = P.players.slice().sort((x, y) => x.seat - y.seat).map(p => p.points || 0).join(' à ');
+    const why = P.g?.end_reason === 'abandon' ? ' (abandon)' : P.g?.end_reason === 'victoire' ? ` (${sc})` : '';
+    return `<div class="pl-banner end">Partie terminée${w ? ` · victoire de ${pseudo(w)}${why}` : ''} — plateau figé.</div>`;
   }
 
   function render() {
     const host = P.host; if (!host || !host.isConnected) return;
     if (dragId) { P.pending = true; return; }       // pas de nouveau rendu pendant un glisser (il serait annulé)
     P.pending = false;
+    const lg = host.querySelector('.pl-log-list'), atEnd = !lg || lg.scrollTop + lg.clientHeight >= lg.scrollHeight - 30, keep = lg?.scrollTop;
     if (!P.st) { host.innerHTML = '<div class="pl-stage"><p class="pl-loading">Chargement du plateau…</p></div>'; return; }
     const bfs = battlefields(), b = bottomId(), t = topId();
     host.innerHTML = `<div class="pl-stage"><div class="pl-board">
@@ -274,14 +324,17 @@
           ${handBottom(b)}
         </div>
         <div class="pl-col right">${topIcons()}${playerBlock(t)}${chainPanel()}
-          <button type="button" class="pl-pass" disabled title="Passer le tour : étape B">${ico(I.passer)}Passer le tour</button>
+          ${passBtn()}
           ${runesPanel(b, isPlayer() ? 'Tes runes' : 'Runes de ' + pseudo(b))}${scorePanel(b, isPlayer() ? 'Ton score' : 'Score de ' + pseudo(b))}</div>
         ${banner()}
         ${P.attach ? `<div class="pl-attach">Clique sur une de tes unités pour y attacher <b>${esc(card(byId(P.attach)?.card)?.name_en || 'l\'équipement')}</b>. <button type="button" class="link-btn" data-pl="noattach">Annuler (Échap)</button></div>` : ''}
         <aside class="pl-preview" hidden></aside>
       </div>
-      ${P.viewer ? viewerEl() : ''}${P.peek ? peekEl() : ''}${P.menu ? menuEl() : ''}</div>`;
+      ${P.viewer ? viewerEl() : ''}${P.peek ? peekEl() : ''}${P.log ? logEl() : ''}${mullEl()}${P.force ? forceEl() : ''}${P.menu ? menuEl() : ''}</div>`;
+    if (P.log) { const l = host.querySelector('.pl-log-list'); if (l) l.scrollTop = atEnd ? l.scrollHeight : keep; }
   }
+
+  function scrollLog() { const l = P.host?.querySelector('.pl-log-list'); if (l) l.scrollTop = l.scrollHeight; }
 
   // ---------- Défausse et bannissement : liste des cartes ----------
   function viewerEl() {
@@ -290,6 +343,42 @@
         <div class="pl-viewer-top"><b>${zone === 'defausse' ? 'Défausse' : 'Bannissement'} de ${pseudo(owner)} · ${list.length}</b><button type="button" class="link-btn" data-pl="closeviewer">Fermer</button></div>
         <p class="col-muted">${owner === me() && isPlayer() ? 'Glisse une carte vers le plateau ou clic droit pour le menu.' : 'Dernière carte arrivée en premier.'}</p>
         <div class="pl-row wrap">${list.map(x => cardEl(x)).join('') || '<span class="pl-hint">Aucune carte</span>'}</div></div>`;
+  }
+
+  // ---------- Mulligan (mise en place) ----------
+  function mullEl() {
+    if (!running() || phase() !== 'mulligan' || !isPlayer() || player(me()).mulligan_done) return '';
+    const list = of(me(), 'main'), n = P.mull.size;
+    return `<div class="pl-modal-bg"><div class="pl-peek pl-mull" role="dialog" aria-label="Mulligan">
+        <h3>Mulligan</h3>
+        <p class="col-muted">Choisis jusqu'à 2 cartes à remplacer : tu en pioches autant, puis elles repartent sous ton deck dans un ordre aléatoire. ${P.g?.first_player === me() ? 'Tu joues en premier.' : 'Tu joues en second : 3 runes à ton premier tour.'}</p>
+        <div class="pl-mull-list">${list.map(x => `<div class="pl-card${P.mull.has(x.id) ? ' sel' : ''}" data-mull="${x.id}" title="${esc(card(x.card)?.name_en || '')}">${art(card(x.card))}${P.mull.has(x.id) ? '<span class="pl-flag">Remplacée</span>' : ''}</div>`).join('')}</div>
+        <div class="jr-actions"><button type="button" class="primary" data-pl="mullgo">${n ? `Remplacer ${n} carte${n > 1 ? 's' : ''}` : 'Garder ma main'}</button>
+          ${n ? '<button type="button" class="pill glass" data-pl="mullclear">Tout garder</button>' : ''}</div></div></div>`;
+  }
+
+  // ---------- Refus du moteur et « Forcer » ----------
+  function forceEl() {
+    return `<div class="pl-modal-bg"><div class="pl-peek pl-force" role="alertdialog" aria-label="Action refusée">
+        <h3>Action refusée</h3><p>${esc(P.force.why)}</p>
+        <p class="col-muted">« Forcer » passe outre la règle ; l'action est notée au journal comme forcée.</p>
+        <div class="jr-actions"><button type="button" class="pill glass danger-soft" data-pl="force">${esc(P.force.label || 'Forcer')}</button><button type="button" class="primary" data-pl="noforce">Annuler</button></div></div></div>`;
+  }
+
+  // ---------- Journal (événements) et historique (tous les gestes) ----------
+  function logEl() {
+    const all = P.st?.log || [], list = P.log === 'journal' ? all.filter(l => l.kind === 'evenement') : all;
+    let turn = null;
+    const rows = list.map(l => {
+      const head = l.turn !== turn ? `<li class="pl-log-t">${l.turn ? 'Tour ' + l.turn : 'Mise en place'}</li>` : '';
+      turn = l.turn;
+      const h = new Date(l.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+      return `${head}<li class="${l.forced ? 'forced' : ''}${l.kind === 'geste' ? ' geste' : ''}"><time>${h}</time><span>${esc(l.body)}</span></li>`;
+    }).join('');
+    return `<div class="pl-viewer pl-log" role="dialog" aria-label="${P.log === 'journal' ? 'Journal' : 'Historique'}">
+        <div class="pl-viewer-top"><b>${P.log === 'journal' ? 'Journal de la partie' : 'Historique des gestes'} · ${list.length}</b><button type="button" class="link-btn" data-pl="closelog">Fermer</button></div>
+        <p class="col-muted">${P.log === 'journal' ? 'Tours, mulligans, points, Burn Out, actions forcées (en rouge), fin de partie.' : 'Événements et gestes de chaque joueur, dans l\'ordre. Les cartes cachées ne sont jamais nommées.'}</p>
+        <ol class="pl-log-list">${rows || '<li class="col-muted">Rien pour l\'instant.</li>'}</ol></div>`;
   }
 
   // ---------- Voir le dessus du deck ----------
@@ -340,9 +429,10 @@
     return it;
   }
   function pileItems(zone) {
-    if (zone === 'deck') return [['Piocher', 'piocher'], ['Voir le dessus du deck…', 'voir']];
-    if (zone === 'deck_runes') return [['Canaliser une rune', 'canaliser']];
-    if (zone === 'outils') return [['Piocher', 'piocher'], ['Canaliser une rune', 'canaliser'], ['Redresser tout', 'redresser'], ['Voir le dessus du deck…', 'voir']];
+    if (zone === 'deck') return [['Piocher (effet de carte)', 'piocher'], ['Voir le dessus du deck…', 'voir']];
+    if (zone === 'deck_runes') return [['Canaliser une rune (effet de carte)', 'canaliser']];
+    if (zone === 'outils') return [['Piocher (effet de carte)', 'piocher'], ['Canaliser une rune (effet de carte)', 'canaliser'], ['Redresser tout', 'redresser'], ['Voir le dessus du deck…', 'voir']];
+    if (zone === 'score') return [['+1 point…', 'pts:1'], ['−1 point…', 'pts:-1']];
     if (zone === 'reglages') return [
       [document.fullscreenElement ? 'Quitter le plein écran du navigateur' : 'Plein écran du navigateur', 'pleinecran'],
       ...(isPlayer() && running() ? [[P.abandon ? 'Confirmer l\'abandon' : 'Abandonner la partie', 'abandon']] : []),
@@ -397,7 +487,16 @@
     if (a === 'piocher') await act('partie_piocher', {});
     else if (a === 'canaliser') await act('partie_canaliser', {});
     else if (a === 'redresser') await act('partie_redresser_tout', {}, () => cards().forEach(c => { if (c.owner === me()) c.exhausted = false; }));
-    else if (a === 'voir') { P.peek = { n: 3 }; render(); setTimeout(() => P.host.querySelector('#plPeekN')?.select(), 0); }
+    else if (a === 'voir') {
+      const why = refus('partie_voir_dessus');
+      const open = () => { P.peek = { n: 3 }; render(); setTimeout(() => P.host.querySelector('#plPeekN')?.select(), 0); };
+      if (why) { P.force = { why, run: open }; render(); } else open();
+    } else if (a.startsWith('pts:')) {
+      const d = +a.slice(4);
+      P.force = { why: 'Le score est tenu par le moteur (tenue, conquête, Burn Out). Corriger seulement pour un effet de carte joué à la main.',
+        label: d > 0 ? 'Forcer : +1 point' : 'Forcer : −1 point', nolog: true, run: () => act('partie_points', { p_delta: d }, null, true) };
+      render();
+    }
   }
 
   // ---------- Aperçu au survol ----------
@@ -472,6 +571,8 @@
       if (P.menu) { closeMenu(); return; }
       const t = e.target.closest('[data-pl]');
       if (t) return clickTool(t);
+      const mu = e.target.closest('[data-mull]');
+      if (mu) { const id = +mu.dataset.mull; if (P.mull.has(id)) P.mull.delete(id); else if (P.mull.size < 2) P.mull.add(id); else window.RIFT.toast('Deux cartes au plus.'); render(); return; }
       if (e.target.closest('.pl-peek')) return;
       const el = e.target.closest('[data-gc]');
       if (el) {
@@ -491,9 +592,9 @@
       const p = e.target.closest('[data-pile]');
       if (p) {
         const own = p.dataset.owner === me() && isPlayer() && P.g?.status === 'en_cours', z = p.dataset.pile;
-        if (z === 'deck') { if (own) tool('piocher'); }
-        else if (z === 'deck_runes') { if (own) tool('canaliser'); }
-        else { P.viewer = { owner: p.dataset.owner, zone: z }; render(); }
+        // Pioche et canalisation sont automatiques : un clic ouvre le menu (effets de cartes) au lieu d'agir tout de suite
+        if (z === 'deck' || z === 'deck_runes') { if (own) openMenu(e.clientX, e.clientY, { pile: z }); }
+        else { P.viewer = { owner: p.dataset.owner, zone: z }; P.log = null; render(); }
       }
     });
     host.addEventListener('contextmenu', e => {
@@ -504,6 +605,8 @@
     });
     host.addEventListener('mouseover', e => {
       if (dragId) return;
+      const mu = e.target.closest('[data-mull]');
+      if (mu) { preview(byId(+mu.dataset.mull)); return; }
       const el = e.target.closest('[data-gc],[data-peek]');
       if (!el) { preview(null); return; }
       if (el.dataset.peek) { const x = P.peek?.list?.find(y => y.id === +el.dataset.peek); preview(x && { id: -x.id, card: x.card }); }
@@ -514,6 +617,27 @@
 
   async function clickTool(t) {
     const a = t.dataset.pl, k = P.peek;
+    if (a === 'passer') {
+      if (!P.passAsk) { P.passAsk = true; render(); clearTimeout(P.passTimer); P.passTimer = setTimeout(() => { P.passAsk = false; render(); }, 3500); return; }
+      P.passAsk = false; clearTimeout(P.passTimer);
+      return act('partie_passer_tour', {});
+    }
+    if (a === 'score') { const r = t.getBoundingClientRect(); return openMenu(r.left, r.top - 90, { pile: 'score' }); }
+    if (a === 'journal' || a === 'histo') { P.log = P.log === a ? null : a; P.viewer = null; render(); return scrollLog(); }
+    if (a === 'closelog') { P.log = null; render(); return; }
+    if (a === 'noforce') { P.force = null; render(); return; }
+    if (a === 'force') {
+      const f = P.force; P.force = null; render();
+      if (!f.nolog) { const { error } = await sb.rpc('partie_forcer', { p_game: P.g.id, p_raison: f.why }); if (error) { window.RIFT.toast(error.message); return; } }
+      return f.run();
+    }
+    if (a === 'mullclear') { P.mull.clear(); render(); return; }
+    if (a === 'mullgo') {
+      const ids = [...P.mull]; P.mull.clear();
+      const ok = await act('partie_mulligan', { p_cartes: ids });
+      if (ok) window.RIFT.toast(ids.length ? `${ids.length} carte${ids.length > 1 ? 's' : ''} remplacée${ids.length > 1 ? 's' : ''}.` : 'Main gardée.');
+      return;
+    }
     if (['piocher', 'canaliser', 'redresser', 'voir', 'quitter'].includes(a)) return tool(a);
     if (a === 'outils' || a === 'reglages') {
       const r = t.getBoundingClientRect(); P.abandon = false;
@@ -542,6 +666,8 @@
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape' || !P.host?.isConnected) return;
     if (P.menu) closeMenu();
+    else if (P.force) { P.force = null; render(); }
+    else if (P.log) { P.log = null; render(); }
     else if (P.attach) { P.attach = null; render(); }
     else if (P.peek) { P.peek = null; render(); }
     else if (P.viewer) { P.viewer = null; render(); }
@@ -559,7 +685,7 @@
       if (!P.host) { P.host = document.createElement('div'); P.host.className = 'pl-host'; bind(P.host); }
       place.appendChild(P.host);
       document.body.classList.add('pl-on');            // barre de Rift+ masquée, pas de défilement
-      if (!same) { P.st = null; P.players = []; P.seq = -1; P.online = new Set(); P.abandon = false; P.menu = P.attach = P.viewer = P.peek = null; subscribe(g.id); load(); }
+      if (!same) { P.st = null; P.players = []; P.seq = -1; P.online = new Set(); P.abandon = false; P.menu = P.attach = P.viewer = P.peek = P.force = P.log = null; P.mull = new Set(); P.passAsk = false; subscribe(g.id); load(); }
       render();
     },
     owns: (id, status) => P.g?.id === id && P.g.status === status && !!P.host?.isConnected,

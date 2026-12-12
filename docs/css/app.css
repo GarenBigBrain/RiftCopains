@@ -803,3 +803,39 @@ body.pl-on #nav,body.pl-on #mobileHead{display:none!important}
 .pl-peek-act{display:grid;gap:6px}
 .pl-peek-act .pill{height:32px;padding:0 11px;color:var(--text)}
 .pl-viewer .pl-back b,.pl-peek .pl-back b{font-size:14px}
+/* Étape B : moteur (tour, contrôle, mulligan, « Forcer », journal) */
+.pl-tag.turn{border-color:#ffd36a90;color:#ffe6a8;box-shadow:0 0 .8cqh #ffb34760}
+.pl-turn-who{display:block;text-align:center;font-size:1.35cqh;color:var(--muted);min-height:1.6cqh}
+.pl-turn-who.me{color:#ffe6a8;font-weight:700;text-shadow:0 0 1cqh #ffb34780}
+.pl-phases li.past{opacity:.45}
+.pl-phases li.on{color:#fff;opacity:1;font-weight:700}
+.pl-phases li.on:before{background:radial-gradient(circle at 35% 30%,#fff2c8,#ffb347 60%,#b06a10);border-color:#ffe6a8;box-shadow:0 0 1cqh #ffb347}
+.pl-pass:not(:disabled){cursor:pointer}
+.pl-pass.ask{background:linear-gradient(90deg,#c0692a,#e0902f 55%,#f0b43a);border-color:#ffe0a0;box-shadow:0 0 2cqh #ffb347a0}
+.pl-score.own{cursor:pointer}
+.pl-score.own:hover{border-color:#ffc0dc;box-shadow:0 0 1.6cqh #ff4f9d70}
+.pl-round.on{border-color:#ffe6a8;box-shadow:0 0 1.4cqh #ffb34790}
+.pl-ctrl{font-style:normal;font-weight:500;color:var(--muted)}
+.pl-bf.ctrl-b{outline:2px solid #6cb4ffb0;outline-offset:-2px}
+.pl-bf.ctrl-b .pl-ctrl{color:#a8d4ff}
+.pl-bf.ctrl-t{outline:2px solid #ff7ac5b0;outline-offset:-2px}
+.pl-bf.ctrl-t .pl-ctrl{color:#ffb0dc}
+.pl-bf.contest{outline:2px dashed #ffd36ac0;outline-offset:-2px}
+.pl-bf.contest .pl-ctrl{color:#ffe6a8}
+.pl-mull{width:min(760px,calc(100% - 30px))}
+.pl-mull-list{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;--cw:150px}
+.pl-mull-list .pl-card{position:relative;width:var(--cw);cursor:pointer;border-radius:10px;transition:transform .12s,opacity .12s,box-shadow .12s}
+.pl-mull-list .pl-card .art{border-radius:10px}
+.pl-mull-list .pl-card:hover{transform:translateY(-4px)}
+.pl-mull-list .pl-card.sel{opacity:.55;transform:translateY(8px);box-shadow:0 0 0 3px #ff9aa8}
+.pl-mull-list .pl-flag{font-size:12px;bottom:8px}
+.pl-force{width:min(460px,calc(100% - 30px))}
+.pl-force p{margin:0}
+.pl-force .danger-soft{color:#ff9aa8;border-color:#ff9aa880}
+.pl-log{top:76px;bottom:auto;max-height:min(72vh,720px);grid-template-rows:auto auto minmax(0,1fr);overflow:hidden}
+.pl-log-list{list-style:none;margin:0;padding:0;overflow:auto;display:grid;gap:4px;align-content:start}
+.pl-log-list li{display:grid;grid-template-columns:42px 1fr;gap:8px;padding:4px 6px;border-radius:8px;line-height:1.35}
+.pl-log-list li time{color:var(--muted);font-size:11px;padding-top:1px}
+.pl-log-list li.geste{color:var(--muted)}
+.pl-log-list li.forced{background:#c64e5f26;color:#ffb3bd}
+.pl-log-list li.pl-log-t{display:block;font-weight:700;font-size:12px;color:#ffe6a8;padding:8px 6px 2px;border-bottom:1px solid var(--line);border-radius:0}
