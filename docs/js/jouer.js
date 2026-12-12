@@ -1,6 +1,7 @@
 // Rift+ — plateau de jeu en ligne, étape 1 (2026-12-12) : salon.
 // Création d'une partie 1v1, invitation d'un des 3 autres joueurs, choix d'un deck complet et légal,
-// tirage des champs de bataille et du premier joueur (fait par la base, supabase/migration_plateau.sql).
+// choix secret du champ de bataille (révélé au lancement, demande de Bastien du 2026-12-12, 17 h 56) et tirage du premier joueur
+// (fait par la base, supabase/migration_plateau.sql puis migration_plateau_choix.sql).
 // Choix de Bastien : PC seulement, icône « Jouer » dans la barre du haut, decks du joueur seulement,
 // spectateurs autorisés (zones visibles seulement), pastille sur l'icône pour une invitation reçue.
 (() => {
@@ -11,7 +12,7 @@
   const uid = () => C.uid();
   const MOBILE = window.matchMedia('(max-width:760px)');
 
-  const J = { games: [], players: [], loaded: false, loading: null, confirm: null, busy: false, channel: null };
+  const J = { games: [], players: [], choices: {}, pick: null, loaded: false, loading: null, confirm: null, busy: false, channel: null };
   const STATUT = { invitation: 'Invitation', preparation: 'Choix des decks', en_cours: 'En cours', terminee: 'Terminée', annulee: 'Annulée' };
   const FIN = { refus: 'invitation refusée', annulation: 'partie annulée', abandon: 'abandon', victoire: 'victoire' };
 
@@ -28,10 +29,13 @@
 
   // ---------- Données ----------
   async function load() {
-    const [g, p] = await Promise.all([
+    const [g, p, ch] = await Promise.all([
       sb.from('games').select('*').order('updated_at', { ascending: false }).limit(200),
       sb.from('game_players').select('game_id,user_id,seat,accepted,deck_id,deck_name,legend_id,battlefield_id,points,deck_count,rune_deck_count,hand_count'),
+      sb.from('game_choices').select('game_id,battlefield_id'),   // ses propres choix seulement (RLS)
     ]);
+    if (ch.error) throw ch.error;
+    J.choices = Object.fromEntries(ch.data.map(x => [x.game_id, x.battlefield_id]));
     if (g.error) throw g.error;
     if (p.error) throw p.error;
     J.games = g.data; J.players = p.data; J.loaded = true;
@@ -123,7 +127,7 @@
     return `
       <section class="glass col-panel jr-new">
         <h2>Nouvelle partie <span class="num">1v1 · Construit</span></h2>
-        <p class="col-muted">Invite un joueur ; vous choisirez chacun un de vos decks complets (12 runes, 3 champs de bataille). La base tire ensuite au sort le champ de bataille de chacun et le premier joueur.</p>
+        <p class="col-muted">Invite un joueur ; vous choisirez chacun un de vos decks complets (12 runes, 3 champs de bataille). Chacun choisit aussi en secret le champ de bataille qu'il joue parmi les 3 de son deck ; les deux sont révélés au lancement, et le premier joueur est tiré au sort.</p>
         <div class="jr-friends">${amis.map(p => busyWith.has(p.id)
           ? `<button type="button" class="pill glass" disabled title="Une partie est déjà ouverte avec ce joueur">${who(p.id)}<span class="col-muted">partie ouverte</span></button>`
           : `<button type="button" class="pill glass" data-jract="inviter" data-id="${esc(p.id)}"${J.busy ? ' disabled' : ''}>${who(p.id)}<span>Inviter</span></button>`).join('') || '<p class="col-muted">Aucun autre joueur.</p>'}</div>
@@ -138,7 +142,7 @@
     const me = p.user_id === uid();
     let state;
     if (g.status === 'invitation') state = p.accepted ? 'A créé la partie' : 'Invitation en attente de réponse';
-    else if (g.status === 'preparation') state = p.deck_id ? (me ? `Deck choisi : ${esc(p.deck_name)}` : 'Deck choisi') : 'Choisit son deck…';
+    else if (g.status === 'preparation') state = p.deck_id ? (me ? `Deck choisi : ${esc(p.deck_name)} · champ de bataille : ${esc(card(J.choices[g.id])?.name_en || '?')}` : 'Deck et champ de bataille choisis') : 'Choisit son deck et son champ de bataille…';
     else state = p.deck_name ? `Deck : ${esc(p.deck_name)}` : '';
     const started = !!g.started_at;
     const L = started && card(p.legend_id), B = started && card(p.battlefield_id);
@@ -147,7 +151,7 @@
         <p class="col-muted">${state}</p>
         ${started ? `<div class="jr-draw">
             <figure><button type="button" class="card jr-art" data-card="${esc(p.legend_id || '')}" aria-label="Fiche de la Légende">${art(L)}</button><figcaption>Légende<br><b>${esc(L?.name_en || '?')}</b></figcaption></figure>
-            <figure class="bf"><button type="button" class="card jr-art" data-card="${esc(p.battlefield_id || '')}" aria-label="Fiche du champ de bataille">${art(B, 'big')}</button><figcaption>Champ de bataille tiré<br><b>${esc(B?.name_en || '?')}</b></figcaption></figure>
+            <figure class="bf"><button type="button" class="card jr-art" data-card="${esc(p.battlefield_id || '')}" aria-label="Fiche du champ de bataille">${art(B, 'big')}</button><figcaption>Champ de bataille choisi<br><b>${esc(B?.name_en || '?')}</b></figcaption></figure>
           </div>
           <div class="detail-row"><span>Deck principal</span><b>${p.deck_count} cartes</b></div>
           <div class="detail-row"><span>Deck de runes</span><b>${p.rune_deck_count} runes</b></div>` : ''}
@@ -159,15 +163,17 @@
     const decks = D().V.decks.filter(d => d.author_id === uid());
     if (!decks.length) return `<section class="glass col-panel"><h2>Choisis ton deck</h2><p class="col-muted">Tu n'as encore aucun deck. Crée-en un dans <a href="#/decks">Decks</a>, ou copie un deck officiel ou celui d'un ami.</p></section>`;
     const list = decks.map(d => ({ d, e: eligibility(d) })).sort((a, b) => b.e.ok - a.e.ok);
+    const bfs = d => D().entries(d, 'champs_de_bataille').filter(e => e.c);
     return `<section class="glass col-panel"><h2>Choisis ton deck <span class="num">${list.filter(x => x.e.ok).length} jouable${list.filter(x => x.e.ok).length > 1 ? 's' : ''} sur ${list.length}</span></h2>
-      <p class="col-muted">Seuls les decks Construit complets et légaux (12 runes, 3 champs de bataille) peuvent lancer une partie. Tu peux changer de deck tant que ton adversaire n'a pas choisi le sien ; la partie démarre dès que les deux decks sont choisis.</p>
+      <p class="col-muted">Seuls les decks Construit complets et légaux (12 runes, 3 champs de bataille) peuvent lancer une partie. Choisis ensuite le champ de bataille que tu joues : ton adversaire ne le verra qu'au lancement. Tu peux changer tant qu'il n'a pas fait son choix ; la partie démarre dès que les deux joueurs ont choisi.</p>
       <div class="jr-decks">${list.map(({ d, e }) => {
-        const L = card(d.legend_id), chosen = me.deck_id === d.id;
-        return `<div class="jr-deck${e.ok ? '' : ' off'}${chosen ? ' chosen' : ''}">
+        const L = card(d.legend_id), chosen = me.deck_id === d.id, open = J.pick === d.id;
+        return `<div class="jr-deck${e.ok ? '' : ' off'}${chosen ? ' chosen' : ''}${open ? ' open' : ''}">
           <span class="jr-deck-art">${art(L)}</span>
           <div class="jr-deck-body"><b>${esc(d.name)}</b><span class="col-muted">${esc(L?.name_en || 'Sans Légende')}</span>
           ${e.ok ? '' : `<span class="jr-why">${esc(e.why)}</span>`}</div>
-          ${chosen ? '<span class="dk-badge legal">Choisi</span>' : e.ok ? `<button type="button" class="pill glass" data-jract="deck" data-id="${esc(g.id)}" data-deck="${esc(d.id)}"${J.busy ? ' disabled' : ''}>Choisir</button>` : ''}
+          ${chosen && !open ? '<span class="dk-badge legal">Choisi</span>' : ''}${e.ok && !open ? `<button type="button" class="pill glass" data-jract="deck" data-deck="${esc(d.id)}"${J.busy ? ' disabled' : ''}>${chosen ? 'Changer de champ' : 'Choisir'}</button>` : ''}
+          ${open ? `<div class="jr-bf-pick"><p class="col-muted">Quel champ de bataille joues-tu ?</p><div class="jr-bfs">${bfs(d).map(x => `<button type="button" class="jr-bf${chosen && J.choices[g.id] === x.id ? ' on' : ''}" data-jract="champ" data-id="${esc(g.id)}" data-deck="${esc(d.id)}" data-champ="${esc(x.id)}"${J.busy ? ' disabled' : ''}>${art(x.c, 'big')}<span>${esc(x.c.name_en)}</span></button>`).join('')}</div><button type="button" class="link-btn" data-jract="nopick">Annuler</button></div>` : ''}
         </div>`;
       }).join('')}</div></section>`;
   }
@@ -193,7 +199,7 @@
       if (me) { main = deckPicker(g); actions = confirmBtn('Annuler la partie', 'Confirmer l\'annulation'); }
     } else if (g.status === 'en_cours') {
       main = `<section class="glass col-panel jr-start"><h2>Partie lancée</h2>
-        <p>${g.first_player === uid() ? '<b>Tu commences.</b>' : `<b>${pseudo(g.first_player)} commence.</b>`} Champs de bataille et premier joueur tirés au sort par Rift+ ; decks mélangés.</p>
+        <p>${g.first_player === uid() ? '<b>Tu commences.</b>' : `<b>${pseudo(g.first_player)} commence.</b>`} Champs de bataille choisis par les joueurs ; premier joueur tiré au sort par Rift+ ; decks mélangés.</p>
         <p class="col-muted">Le plateau de jeu arrive à l'étape 2 (zones, glisser-déposer, épuiser / redresser, temps réel). En attendant, cette partie reste ouverte.</p></section>`;
       if (me) actions = confirmBtn('Abandonner', 'Confirmer l\'abandon');
     } else {
@@ -217,9 +223,11 @@
       } else if (a === 'accepter') {
         if (await call('partie_repondre', { p_game: id, p_accepte: true }, 'Invitation acceptée : choisis ton deck.')) location.hash = '#/jouer?partie=' + id;
       } else if (a === 'refuser') await call('partie_repondre', { p_game: id, p_accepte: false }, 'Invitation refusée.');
-      else if (a === 'deck') {
-        const r = await call('partie_choisir_deck', { p_game: id, p_deck: b.dataset.deck });
-        if (r) window.RIFT.toast(r === 'en_cours' ? 'Les deux decks sont choisis : la partie est lancée.' : 'Deck choisi. En attente de ton adversaire.');
+      else if (a === 'deck') { J.pick = b.dataset.deck; render(); }
+      else if (a === 'nopick') { J.pick = null; render(); }
+      else if (a === 'champ') {
+        const r = await call('partie_choisir_deck', { p_game: id, p_deck: b.dataset.deck, p_champ: b.dataset.champ });
+        if (r) { J.pick = null; render(); window.RIFT.toast(r === 'en_cours' ? 'Les deux joueurs ont choisi : la partie est lancée.' : 'Deck et champ de bataille choisis. En attente de ton adversaire.'); }
       } else if (a === 'confirmer') { J.confirm = id; render(); }
       else if (a === 'non') { J.confirm = null; render(); }
       else if (a === 'quitter') { J.confirm = null; await call('partie_quitter', { p_game: id }); }
@@ -228,7 +236,7 @@
     const c = e.target.closest('#page-jouer [data-card]');
     if (c && c.dataset.card && card(c.dataset.card)) C.openCard(c.dataset.card);
   });
-  window.addEventListener('hashchange', () => { J.confirm = null; });
+  window.addEventListener('hashchange', () => { J.confirm = null; J.pick = null; });
   MOBILE.addEventListener('change', () => { if (!$('#page-jouer').hidden) render(); });
 
   window.RIFT.pages.jouer = {
