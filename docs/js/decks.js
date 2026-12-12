@@ -96,7 +96,7 @@
     if (PRECONS) return PRECONS;
     PRECONS = (window.RIFT_PRECONS || []).slice().reverse().map(p => {
       const set = C.S.sets[p.extension];
-      const d = { id: OFF + p.id, author_id: null, official: { ...p, setName: set?.name_fr || p.extension }, name: `Deck de champion ${p.nom}`, format: 'construit',
+      const d = { id: OFF + p.id, author_id: null, official: { ...p, setName: set?.name_fr || p.extension }, name: p.produit === 'showdown' ? `Deck Showdown ${p.nom}` : `Deck de champion ${p.nom}`, format: 'construit',
         legend_id: null, created_at: p.sortie, updated_at: p.sortie, cards: new Map(), unknown: [] };
       let champ = false;
       for (const tok of p.liste.trim().split(/\s+/)) {
@@ -108,8 +108,10 @@
         if (zone === 'principal' && !champ && fullName(c) === p.champion) { d.cards.set('champion|' + c.id, 1); champ = true; n--; }
         if (n > 0) d.cards.set(zone + '|' + c.id, (d.cards.get(zone + '|' + c.id) || 0) + n);
       }
-      d.notes = `Produit officiel Riot : deck de champion ${p.nom} (${d.official.setName}, sorti le ${dateLongue(p.sortie)}), 56 cartes, jetons non repris. `
-        + `Liste relevée le 8 décembre 2026 (source : ${p.source}). Champion choisi proposé : ${p.champion}.`
+      const sd = p.produit === 'showdown';
+      d.notes = (sd ? `Produit officiel Riot : deck ${p.nom} du coffret Showdown « ${p.coffretNom} » (deux decks par coffret ; ${d.official.setName}, sorti le ${dateLongue(p.sortie)}), 56 cartes, jetons non repris. `
+          : `Produit officiel Riot : deck de champion ${p.nom} (${d.official.setName}, sorti le ${dateLongue(p.sortie)}), 56 cartes, jetons non repris. `)
+        + `Liste relevée le ${sd ? '12' : '8'} décembre 2026 (source : ${p.source}). Champion choisi proposé : ${p.champion}.`
         + (d.unknown.length ? ` Cartes introuvables dans la base, non reprises : ${d.unknown.join(', ')}.` : '');
       return d;
     });
@@ -118,6 +120,9 @@
   const dateLongue = s => new Date(s + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
   const findDeck = id => V.decks.find(x => x.id === id) || (String(id).startsWith(OFF) ? precons().find(x => x.id === id) : null);
   const nCards = d => (d.legend_id ? 1 : 0) + [...d.cards.values()].reduce((a, n) => a + n, 0);
+  // Showdown (2026-12-12) : l'autre deck du même coffret
+  const partnerOf = d => d.official?.coffret ? precons().find(x => x !== d && x.official.coffret === d.official.coffret) || null : null;
+  const offLabel = o => o.produit === 'showdown' ? `Showdown · ${esc(o.setName)}` : `Officiel · ${esc(o.setName)}`;
 
   const entries = (d, zone) => [...d.cards.entries()].map(([k, n]) => { const [z, id] = k.split('|'); return { zone: z, id, n, c: card(id) }; })
     .filter(e => (!zone || e.zone === zone));
@@ -245,7 +250,7 @@
     const base = V.tab === 'miens' ? mine : off ? precons() : others;
     const q = norm(V.q);
     const list = base.filter(d => (off || V.fmt === 'tous' || d.format === V.fmt) && (V.tab !== 'autres' || V.who === 'tous' || d.author_id === V.who)
-      && (!q || norm(d.name + ' ' + (card(d.legend_id) ? fullName(card(d.legend_id)) + ' ' + legendTag(card(d.legend_id)) : '') + (off ? ' ' + d.official.setName : '')).includes(q)));
+      && (!q || norm(d.name + ' ' + (card(d.legend_id) ? fullName(card(d.legend_id)) + ' ' + legendTag(card(d.legend_id)) : '') + (off ? ' ' + d.official.setName + (d.official.produit === 'showdown' ? ' showdown ' + d.official.coffretNom : ' champion') : '')).includes(q)));
     const autres = C.S.profiles.filter(p => p.id !== me);
     return `<div class="col-tabs" role="tablist">
         <button role="tab" data-dktab="miens" aria-selected="${V.tab === 'miens'}">Mes decks <span class="n">${mine.length}</span></button>
@@ -257,7 +262,7 @@
         ${V.tab === 'autres' ? `<label class="pill glass"><svg><use href="#ico-profile"/></svg><select id="dkWho" aria-label="Joueur"><option value="tous">Tous les joueurs</option>${autres.map(p => `<option value="${esc(p.id)}"${V.who === p.id ? ' selected' : ''}>${esc(p.pseudo)}</option>`).join('')}</select></label>` : ''}
         ${V.tab === 'miens' ? `<button type="button" class="primary" data-dkact="new"><span aria-hidden="true">+</span> Nouveau deck</button><button type="button" class="pill glass" data-dkact="import">Importer</button>` : ''}
       </div>
-      ${off ? '<p class="col-muted dk-off-intro">Decks de champions vendus par Riot, tels qu\'ils sortent de la boîte (56 cartes, jetons non repris). Copie-les dans tes decks pour les modifier, ou ajoute leurs cartes à ta collection si tu as acheté le deck.</p>'
+      ${off ? '<p class="col-muted dk-off-intro">Decks de champions et decks des coffrets Showdown (deux decks par coffret) vendus par Riot, tels qu\'ils sortent de la boîte (56 cartes, jetons non repris). Copie-les dans tes decks pour les modifier, ou ajoute leurs cartes à ta collection si tu as acheté le produit.</p>'
         : `<div class="col-views" role="group" aria-label="Format">${[['tous', 'Tous les formats'], ...Object.entries(FORMATS)].map(([k, l]) => `<button type="button" data-dkfmt="${k}" aria-pressed="${V.fmt === k}">${l}</button>`).join('')}</div>`}
       <div class="dk-list">${list.map(deckTile).join('') || `<p class="empty">${off ? 'Aucun deck officiel pour cette recherche.' : V.tab === 'miens' ? (mine.length ? 'Aucun deck pour ces critères.' : 'Aucun deck pour l\'instant. Crée ton premier deck avec « Nouveau deck », ou copie celui d\'un ami depuis « Decks des autres ».') : (others.length ? 'Aucun deck pour ces critères.' : 'Tes amis n\'ont encore créé aucun deck.')}</p>`}</div>`;
   }
@@ -267,7 +272,7 @@
     return `<article class="glass dk-tile">
       <button type="button" class="dk-tile-art" data-dkopen="${esc(d.id)}" aria-label="Ouvrir ${esc(d.name)}">${art(L)}</button>
       <div class="dk-tile-body">
-        <div class="dk-tile-head"><span class="dk-badge ${lg.status}">${STATUS[lg.status]}</span><span class="num">${off ? 'Officiel · ' + esc(off.setName) : esc(FORMATS[d.format] || d.format)}</span></div>
+        <div class="dk-tile-head"><span class="dk-badge ${lg.status}">${STATUS[lg.status]}</span><span class="num">${off ? offLabel(off) : esc(FORMATS[d.format] || d.format)}</span></div>
         <h2><button type="button" class="dk-name" data-dkopen="${esc(d.id)}">${esc(d.name)}</button></h2>
         <p class="col-muted">${L ? `${domDots(L)} ${esc(fullName(L))}` : 'Sans Légende'}${mine || off ? '' : ` · ${who(profile(d.author_id))}`} · ${off ? 'sorti le ' : ''}${dateCourte(d.updated_at)}</p>
         ${off && d.unknown.length ? `<p class="col-muted dk-miss">${d.unknown.length} carte(s) introuvable(s) dans la base : ${esc(d.unknown.join(', '))}</p>` : ''}
@@ -414,7 +419,7 @@
         <button type="button" class="pill glass" data-dkact="back" aria-label="Retour à la liste des decks">← Decks</button>
         ${mine ? `<label class="dk-title"><span class="sr">Nom du deck</span><input id="dkName" maxlength="80" value="${esc(d.name)}" autocomplete="off"></label>
           <label class="pill glass"><select id="dkFormat" aria-label="Format">${Object.entries(FORMATS).map(([k, l]) => `<option value="${k}"${d.format === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`
-        : `<h1 class="dk-title-ro">${esc(d.name)}</h1><span class="num">${d.official ? `Deck officiel · ${esc(d.official.setName)}` : who(p)} · ${esc(FORMATS[d.format])}</span>`}
+        : `<h1 class="dk-title-ro">${esc(d.name)}</h1><span class="num">${d.official ? (d.official.produit === 'showdown' ? `Coffret Showdown « ${esc(d.official.coffretNom)} » · ${esc(d.official.setName)}` : `Deck officiel · ${esc(d.official.setName)}`) : who(p)} · ${esc(FORMATS[d.format])}</span>`}
         <span class="dk-badge ${lg.status}" id="dkStatus">${STATUS[lg.status]}</span>
         <span class="count" id="dkSave" aria-live="polite">${mine ? 'Enregistré' : 'Consultation'}</span>
         <span class="dk-top-actions">
@@ -540,18 +545,19 @@
   // Correctif 2026-12-08 : une carte qui n'existe qu'en foil (colonne `finishes`) est ajoutée en foil.
   const finOf = id => { const f = card(id)?.finishes; return !f || !f.length || f.includes('normale') ? 'normale' : f[0]; };
   function showAddCol(d) {
-    const n = nCards(d);
+    const n = nCards(d), pa = partnerOf(d);
     dialog(`Ajouter « ${d.name} » à ma collection`, `<p class="count">${n} cartes seront ajoutées à ta collection, en finition normale (en foil pour les cartes qui n'existent qu'en foil), dans la version exacte du deck. Elles s'ajoutent à celles que tu as déjà saisies.</p>
-      <p class="col-muted">À faire une fois par deck acheté. Pour corriger ensuite une quantité (une carte foil, par exemple), ouvre la carte.${d.unknown.length ? ` ${d.unknown.length} carte(s) introuvable(s) dans la base ne seront pas ajoutées.` : ''}</p>
-      <div class="dk-actions"><button type="button" class="primary" data-dkaddcolok="${esc(d.id)}">Ajouter les ${n} cartes</button><button type="button" class="pill glass" id="dkDlgCancel">Annuler</button></div>`);
+      ${pa ? `<label class="dk-partner"><input type="checkbox" id="dkAddPartner" checked> Ajouter aussi le deck ${esc(pa.official.nom)} du même coffret (${nCards(pa)} cartes)</label>` : ''}
+      <p class="col-muted">À faire une fois par ${pa ? 'coffret' : 'deck'} acheté. Pour corriger ensuite une quantité (une carte foil, par exemple), ouvre la carte.${d.unknown.length ? ` ${d.unknown.length} carte(s) introuvable(s) dans la base ne seront pas ajoutées.` : ''}</p>
+      <div class="dk-actions"><button type="button" class="primary" data-dkaddcolok="${esc(d.id)}">Ajouter les cartes</button><button type="button" class="pill glass" id="dkDlgCancel">Annuler</button></div>`);
   }
   let adding = false;
   async function addToCollection(d) {
     if (adding) return; adding = true;
+    const pa = document.getElementById('dkAddPartner')?.checked ? partnerOf(d) : null, decks = pa ? [d, pa] : [d];
     const b = document.querySelector('[data-dkaddcolok]'); if (b) { b.disabled = true; b.textContent = 'Ajout en cours…'; }
     const me = uid(), add = new Map(), put = (id, n) => add.set(id, (add.get(id) || 0) + n);
-    if (d.legend_id) put(d.legend_id, 1);
-    for (const [k, n] of d.cards) put(k.split('|')[1], n);
+    for (const x of decks) { if (x.legend_id) put(x.legend_id, 1); for (const [k, n] of x.cards) put(k.split('|')[1], n); }
     try {
       await C.refreshCollection();          // quantités à jour avant l'ajout
       const now = new Date().toISOString();
@@ -560,7 +566,7 @@
       if (error) throw error;
       await C.refreshCollection();
       closeDialog();
-      window.RIFT.toast(`${nCards(d)} cartes ajoutées à ta collection (${d.name}).`);
+      window.RIFT.toast(`${decks.reduce((a, x) => a + nCards(x), 0)} cartes ajoutées à ta collection (${decks.map(x => x.name).join(' + ')}).`);
       window.RIFT.emit('collection');
     } catch (err) {
       console.error(err);
