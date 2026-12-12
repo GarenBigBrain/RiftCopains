@@ -1,9 +1,10 @@
-// Rift+ — plateau de jeu en ligne, étape 1 (2026-12-12) : salon.
+// Rift+ — plateau de jeu en ligne : salon (étape 1, 2026-12-12) et page d'une partie.
 // Création d'une partie 1v1, invitation d'un des 3 autres joueurs, choix d'un deck complet et légal,
 // choix secret du champ de bataille (révélé au lancement, demande de Bastien du 2026-12-12, 17 h 56) et tirage du premier joueur
 // (fait par la base, supabase/migration_plateau.sql puis migration_plateau_choix.sql).
 // Choix de Bastien : PC seulement, icône « Jouer » dans la barre du haut, decks du joueur seulement,
 // spectateurs autorisés (zones visibles seulement), pastille sur l'icône pour une invitation reçue.
+// Partie lancée : plateau de l'étape 2 (plateau.js, migration_plateau_jeu.sql).
 (() => {
   const { sb, $ } = window.RIFT;
   const C = window.RIFT.cartes;
@@ -43,7 +44,13 @@
   }
   function refresh() {
     if (J.loading) return J.loading;
-    J.loading = load().then(() => { if (!$('#page-jouer').hidden) render(); })
+    J.loading = load().then(() => {
+      if ($('#page-jouer').hidden) return;
+      // Plateau affiché et statut inchangé : pas de nouveau rendu (il se met à jour seul).
+      const g = J.games.find(x => x.id === window.RIFT.params().get('partie'));
+      if (g && window.RIFT.plateau.owns(g.id, g.status)) { window.RIFT.plateau.P.g = g; return; }
+      render();
+    })
       .catch(err => { console.error(err); }).finally(() => { J.loading = null; });
     return J.loading;
   }
@@ -74,7 +81,7 @@
   sb.auth.onAuthStateChange((event, session) => {
     setTimeout(() => {
       if (session) { subscribe(); if (!J.loaded) refresh(); }
-      else { unsubscribe(); J.games = []; J.players = []; J.loaded = false; badge(); }
+      else { unsubscribe(); window.RIFT.plateau.unmount(); J.games = []; J.players = []; J.loaded = false; badge(); }
     }, 0);
   });
 
@@ -108,6 +115,8 @@
     const id = window.RIFT.params().get('partie');
     const g = id && J.games.find(x => x.id === id);
     body.innerHTML = g ? gameView(g) : (id ? '<p class="empty">Partie introuvable.</p><p><a class="link-btn" href="#/jouer">← Toutes les parties</a></p>' : lobby());
+    const place = $('#jrBoard');
+    if (place && g) window.RIFT.plateau.mount(place, g); else window.RIFT.plateau.unmount();
   }
 
   function lobby() {
@@ -198,14 +207,13 @@
     } else if (g.status === 'preparation') {
       if (me) { main = deckPicker(g); actions = confirmBtn('Annuler la partie', 'Confirmer l\'annulation'); }
     } else if (g.status === 'en_cours') {
-      main = `<section class="glass col-panel jr-start"><h2>Partie lancée</h2>
-        <p>${g.first_player === uid() ? '<b>Tu commences.</b>' : `<b>${pseudo(g.first_player)} commence.</b>`} Champs de bataille choisis par les joueurs ; premier joueur tiré au sort par Rift+ ; decks mélangés.</p>
-        <p class="col-muted">Le plateau de jeu arrive à l'étape 2 (zones, glisser-déposer, épuiser / redresser, temps réel). En attendant, cette partie reste ouverte.</p></section>`;
       if (me) actions = confirmBtn('Abandonner', 'Confirmer l\'abandon');
     } else {
       main = `<section class="glass col-panel"><h2>${g.status === 'terminee' ? (g.winner ? `Victoire de ${pseudo(g.winner)}` : 'Partie terminée') : 'Partie annulée'}</h2>
         <p class="col-muted">${g.end_reason ? FIN[g.end_reason][0].toUpperCase() + FIN[g.end_reason].slice(1) : ''} · ${quand(g.ended_at || g.updated_at)}</p></section>`;
     }
+    // Partie lancée (en cours ou terminée) : le plateau remplace les fiches des joueurs.
+    if (g.started_at) return `${head}${main}<div id="jrBoard"></div>${actions ? `<div class="jr-actions jr-foot">${actions}</div>` : ''}`;
     return `${head}
       <div class="jr-seats">${ss.map(p => seatPanel(g, p)).join('<div class="jr-vs big">contre</div>')}</div>
       ${main}
@@ -236,7 +244,7 @@
     const c = e.target.closest('#page-jouer [data-card]');
     if (c && c.dataset.card && card(c.dataset.card)) C.openCard(c.dataset.card);
   });
-  window.addEventListener('hashchange', () => { J.confirm = null; J.pick = null; });
+  window.addEventListener('hashchange', () => { J.confirm = null; J.pick = null; if (!location.hash.startsWith('#/jouer')) window.RIFT.plateau.unmount(); });
   MOBILE.addEventListener('change', () => { if (!$('#page-jouer').hidden) render(); });
 
   window.RIFT.pages.jouer = {
@@ -250,7 +258,7 @@
       } catch (err) { console.error(err); window.RIFT.toast('Parties illisibles : ' + (err.message || err)); if (!J.loaded) { $('#jrBody').innerHTML = '<p class="count">Données indisponibles : lecture des parties impossible.</p>'; return; } }
       render();
     },
-    reset() { J.confirm = null; $('#jrBody').innerHTML = ''; },
+    reset() { J.confirm = null; window.RIFT.plateau.unmount(); $('#jrBody').innerHTML = ''; },
   };
   window.RIFT.jouer = { J, refresh, eligibility };
 })();

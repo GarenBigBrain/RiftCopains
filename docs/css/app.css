@@ -626,3 +626,97 @@ body.scanning{overflow:hidden}
 .jr-bf .art{transform:none;aspect-ratio:88/63;border-radius:8px}
 .jr-bf .art img{inset:0;top:0;left:0;width:100%;height:100%;transform:none}
 .jr-bf-pick .link-btn{justify-self:start}
+
+/* ---------- Plateau de jeu en ligne (étape 2, PC seulement) ---------- */
+.pl-host{display:grid;gap:12px}
+.pl-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pl-tools .pill{height:38px;color:var(--text)}
+.pl-help{margin-left:auto;font-size:11px}
+.pl-attach{padding:10px 16px;border-radius:14px;font-size:13px;display:flex;gap:10px;align-items:center}
+.pl{--cw:66px;display:grid;gap:12px;user-select:none;-webkit-user-select:none}
+.pl-side{display:grid;gap:10px;padding:14px 16px;border-radius:var(--r-panel);background-color:var(--glass);background-image:var(--glass-sheen);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);border:1px solid var(--line)}
+.pl-who{display:flex;align-items:center;gap:10px;font-weight:600;font-size:13px}
+.pl-zones{display:grid;grid-template-columns:auto auto minmax(0,1fr) minmax(170px,auto) auto;gap:10px;align-items:stretch}
+.pl-z,.pl-hand{display:grid;align-content:start;gap:6px;padding:8px;border-radius:12px;border:1px solid var(--line);min-width:0;transition:background-color .15s,outline-color .15s}
+.pl-zl{font-size:10.5px;color:var(--muted);letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pl-row{display:flex;gap:6px;align-items:flex-start;min-height:calc(var(--cw) * 88 / 63);flex-wrap:nowrap;overflow-x:auto;overflow-y:visible;padding-bottom:2px}
+.pl-row.wrap{flex-wrap:wrap;overflow:visible}
+.pl-hint{font-size:11px;color:var(--muted);opacity:.7;align-self:center;padding:0 6px}
+.pl-base .pl-row{flex-wrap:wrap;overflow:visible}
+.pl-runes .pl-row{gap:0;--cw:46px}
+.pl-runes .pl-card+.pl-card{margin-left:-20px}
+.pl-runes .pl-card.ex+.pl-card,.pl-runes .pl-card+.pl-card.ex{margin-left:-8px}
+.pl-hand{--cw:84px;border-style:dashed}
+.pl-hand.opp{--cw:40px;border-style:solid}
+.pl-hand.opp .pl-row{gap:0}
+.pl-hand.opp .pl-card+.pl-card{margin-left:-14px}
+.pl-hand.opp .pl-card[data-gc]{--cw:58px;margin-right:16px}
+/* Cartes */
+.pl-card{position:relative;flex:none;width:var(--cw);height:calc(var(--cw) * 88 / 63);transition:width .18s}
+.pl-turn{position:absolute;left:50%;top:50%;width:var(--cw);transform:translate(-50%,-50%);transition:transform .18s}
+.pl-card.ex{width:calc(var(--cw) * 88 / 63)}
+.pl-card.ex .pl-turn{transform:translate(-50%,-50%) rotate(90deg)}
+.pl .art{transform:none!important;border-radius:6px;box-shadow:0 3px 8px #0003}
+.pl .art:after{display:none}
+.pl-name{display:none;font-size:9px;line-height:1.2;text-align:center;padding:4px;color:var(--text)}
+.pl .art.noimg .pl-name{display:block}
+.pl-card.own{cursor:grab}
+.pl-card.own:hover .art,.pl-card.own:hover .pl-back{box-shadow:0 0 0 2px var(--accent),0 5px 14px #0004}
+.pl-card.dragging{opacity:.35}
+.pl-card.target .art{box-shadow:0 0 0 2px var(--dom-vert),0 0 14px var(--dom-vert)}
+.pl-card.down:not(.own) .pl-back{box-shadow:0 0 0 1px var(--dom-violet)}
+.pl-card.down .art{filter:saturate(.55) brightness(.8)}
+.pl-flag{position:absolute;z-index:3;left:50%;bottom:4px;transform:translateX(-50%);font-size:9px;font-weight:700;padding:1px 6px;border-radius:7px;background:var(--badge-bg);color:var(--badge-text);border:1px solid var(--badge-line);white-space:nowrap}
+.pl-back{display:grid;place-items:center;width:100%;aspect-ratio:63/88;border-radius:6px;background:radial-gradient(circle at 50% 40%,#ffb1d140,transparent 55%),linear-gradient(140deg,#2b0f25,#6d2352 52%,#250b1f);border:2px solid #ffb1d150;box-shadow:0 3px 8px #0003}
+.pl-back b{font-size:calc(var(--cw) * .26);color:#ffd6e7;letter-spacing:.04em;text-shadow:0 1px 3px #0008}
+.pl-back.rune{background:radial-gradient(circle at 50% 40%,#8ebcfb40,transparent 55%),linear-gradient(140deg,#0f1a2b,#23466d 52%,#0b1525);border-color:#8ebcfb50}
+.pl-back.rune b{color:#d6e7ff}
+/* Unités et équipements */
+.pl-unit{display:flex;flex-direction:column;align-items:center;flex:none;border-radius:8px}
+.pl-unit>.pl-card{z-index:2}
+.pl-gear{position:relative;z-index:1;margin-top:calc(var(--cw) * -88 / 63 + 20px)}
+.pl-gear .pl-card{--cw:inherit}
+.pl-unit.over{outline:2px solid var(--dom-vert);outline-offset:2px}
+/* Piles */
+.pl-piles{display:grid;grid-template-columns:repeat(4,58px);gap:8px;align-content:start}
+.pl-pile{--cw:58px;position:relative;display:grid;justify-items:center;gap:4px;padding:4px 0;border-radius:10px;border:1px solid transparent;cursor:pointer}
+.pl-pile-face{width:58px;height:calc(58px * 88 / 63);position:relative}
+.pl-pile-face .art,.pl-pile-face .pl-back{width:58px}
+.pl-empty{display:block;width:58px;height:calc(58px * 88 / 63);border-radius:6px;border:1px dashed var(--line)}
+.pl-pile-n{position:absolute;top:2px;right:2px;min-width:20px;padding:1px 5px;border-radius:9px;font-size:10.5px;font-weight:700;text-align:center;background:var(--badge-bg);color:var(--badge-text);border:1px solid var(--badge-line);z-index:3}
+.pl-pile-l{font-size:10px;color:var(--muted)}
+.pl-pile.own:hover .pl-pile-face>*{box-shadow:0 0 0 2px var(--accent)}
+/* Champs de bataille */
+.pl-bfs{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.pl-bf{display:grid;grid-template-rows:auto auto auto;gap:8px;padding:10px;border-radius:var(--r-panel);border:1px solid var(--line);background:var(--veil);min-width:0;transition:background-color .15s,outline-color .15s}
+.pl-bf-units{justify-content:center;flex-wrap:wrap;overflow:visible;min-height:calc(var(--cw) * 88 / 63)}
+.pl-bf-card{display:grid;justify-items:center;gap:4px}
+.pl-card.bfc{width:170px;height:auto;cursor:zoom-in}
+.pl-card.bfc .art{aspect-ratio:88/63}
+.pl-card.bfc .art img{inset:0;top:0;left:0;width:100%;height:100%;transform:none}
+/* Glisser-déposer */
+.pl.is-dragging [data-drop]{outline:1px dashed var(--line);outline-offset:-1px}
+.pl [data-drop].over{outline:2px solid var(--accent);outline-offset:-2px;background-color:var(--hover)}
+/* Menu, aperçu, listes */
+.pl-menu{position:fixed;z-index:60;min-width:230px;padding:6px;border-radius:14px;display:grid;background-color:var(--widget);backdrop-filter:var(--widget-blur);-webkit-backdrop-filter:var(--widget-blur)}
+.pl-menu button{background:none;color:var(--text);text-align:left;font-size:12.5px;padding:8px 11px;border-radius:9px}
+.pl-menu button:hover,.pl-menu button:focus-visible{background:var(--hover)}
+.pl-preview{position:fixed;z-index:40;right:18px;top:96px;width:250px;padding:10px;border-radius:16px;display:grid;gap:6px;pointer-events:none;background-color:var(--widget)}
+.pl-preview .art{transform:none;border-radius:10px}
+.pl-preview b{font-size:12px}
+.pl-viewer{position:fixed;z-index:55;right:18px;bottom:18px;width:min(460px,calc(100% - 36px));max-height:62vh;overflow:auto;padding:14px;border-radius:18px;display:grid;gap:8px;background-color:var(--widget);--cw:66px}
+.pl-viewer-top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.pl-viewer .art{transform:none;border-radius:6px}
+.pl-modal-bg{position:fixed;inset:0;z-index:55;background:#0007;display:grid;place-items:center}
+.pl-peek{width:min(560px,calc(100% - 30px));max-height:86vh;overflow:auto;padding:20px;border-radius:20px;display:grid;gap:12px;background-color:var(--widget);--cw:70px}
+.pl-peek h3{margin:0;font-size:16px}
+.pl-peek .art{transform:none;border-radius:6px}
+.pl-n{display:flex;gap:10px;align-items:center;font-size:13px}
+.pl-n input{width:70px;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--field);color:var(--text)}
+.pl-peek-list{display:grid;gap:8px}
+.pl-peek-item{display:grid;grid-template-columns:20px auto 1fr;gap:12px;align-items:center;padding:6px;border-radius:12px;border:1px solid var(--line)}
+.pl-peek-item.bas{opacity:.75;border-style:dashed}
+.pl-peek-i{font-size:12px;color:var(--muted);text-align:center}
+.pl-peek-act{display:grid;gap:6px}
+.pl-peek-act .pill{height:32px;padding:0 11px;color:var(--text)}
+@media (max-width:1280px){.pl{--cw:58px}.pl-hand{--cw:76px}.pl-zones{grid-template-columns:auto auto minmax(0,1fr) minmax(140px,auto)}.pl-piles{grid-column:1/-1;grid-template-columns:repeat(4,58px);justify-content:end}}

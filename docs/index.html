@@ -6,15 +6,15 @@
 <meta name="robots" content="noindex, nofollow">
 <title>Rift+</title>
 <!-- Phase 9 : installation sur l'écran d'accueil (téléphone) -->
-<link rel="manifest" href="manifest.webmanifest?v=9.9">
+<link rel="manifest" href="manifest.webmanifest?v=10.0">
 <meta name="theme-color" content="#571348">
 <link rel="icon" type="image/png" sizes="48x48" href="img/icones/favicon-48.png">
 <link rel="apple-touch-icon" href="img/icones/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Rift+">
-<link rel="stylesheet" href="css/rift-tokens.css?v=9.9">
-<link rel="stylesheet" href="css/app.css?v=9.9">
+<link rel="stylesheet" href="css/rift-tokens.css?v=10.0">
+<link rel="stylesheet" href="css/app.css?v=10.0">
 <script>
   // Thème appliqué avant l'affichage pour éviter un flash (copie locale du thème enregistré dans le profil)
   try { const t = localStorage.getItem('rift-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
@@ -224,7 +224,7 @@
   </div>
 </section>
 
-<!-- Jouer : plateau en ligne (étape 1, salon ; PC seulement) -->
+<!-- Jouer : plateau en ligne (salon et plateau ; PC seulement) -->
 <section id="page-jouer" class="screen" hidden>
   <main class="wrap">
     <div class="page-head">
@@ -281,18 +281,19 @@
 
 <div class="toast" id="toast" role="status" hidden></div>
 
-<script src="js/vendor/supabase.js?v=9.9"></script>
-<script src="js/config.js?v=9.9"></script>
-<script src="js/libelles.js?v=9.9"></script>
-<script src="js/app.js?v=9.9"></script>
-<script src="js/cartes.js?v=9.9"></script>
-<script src="js/collection.js?v=9.9"></script>
-<script src="js/profil.js?v=9.9"></script>
-<script src="js/precons.js?v=9.9"></script>
-<script src="js/decks.js?v=9.9"></script>
-<script src="js/meta.js?v=9.9"></script>
-<script src="js/accueil.js?v=9.9"></script>
-<script src="js/jouer.js?v=9.9"></script>
-<script src="js/scanner.js?v=9.9"></script>
+<script src="js/vendor/supabase.js?v=10.0"></script>
+<script src="js/config.js?v=10.0"></script>
+<script src="js/libelles.js?v=10.0"></script>
+<script src="js/app.js?v=10.0"></script>
+<script src="js/cartes.js?v=10.0"></script>
+<script src="js/collection.js?v=10.0"></script>
+<script src="js/profil.js?v=10.0"></script>
+<script src="js/precons.js?v=10.0"></script>
+<script src="js/decks.js?v=10.0"></script>
+<script src="js/meta.js?v=10.0"></script>
+<script src="js/accueil.js?v=10.0"></script>
+<script src="js/plateau.js?v=10.0"></script>
+<script src="js/jouer.js?v=10.0"></script>
+<script src="js/scanner.js?v=10.0"></script>
 </body>
 </html>
