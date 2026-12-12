@@ -1,0 +1,7 @@
+src=open('test_moteur.py').read()
+exec(src.split('# ---------- Lancement')[0])
+q("update public.cards set image_url = '/img/' || id || '.svg'")
+g,e=call(A,'partie_creer',p_adversaire=str(B)); call(B,'partie_repondre',p_game=g,p_accepte=True)
+call(A,'partie_choisir_deck',p_game=g,p_deck=dA,p_champ='B1'); r,e=call(B,'partie_choisir_deck',p_game=g,p_deck=dB,p_champ='B5')
+q("update games set first_player=%s, turn_player=%s where id=%s",(str(A),str(A),g))
+print(g)

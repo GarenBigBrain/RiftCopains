@@ -1,0 +1,75 @@
+import sys, time, uuid
+from playwright.sync_api import sync_playwright
+G = open('/home/claude/banc/game.txt').read().strip()
+A, B, S = (str(uuid.UUID(int=i)) for i in (1, 2, 3))
+url = lambda me, other: f"http://localhost:8090/?as={me}&online={other}#/jouer?partie={G}"
+errs = []
+def shot(p, name): p.screenshot(path=f'/home/claude/banc/{name}.png')
+
+with sync_playwright() as pw:
+    br = pw.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
+    def page(me, other, w=1920, h=1080):
+        p = br.new_context(viewport={'width': w, 'height': h}).new_page()
+        p.on('console', lambda m: m.type == 'error' and errs.append(f'{me[-1]}: {m.text}'))
+        p.on('pageerror', lambda e: errs.append(f'{me[-1]} pageerror: {e}'))
+        p.goto(url(me, other)); return p
+    pa = page(A, B); pb = page(B, A, 1366, 768)
+    pa.wait_for_selector('.pl-mull', timeout=15000); pb.wait_for_selector('.pl-mull', timeout=15000)
+    time.sleep(1); shot(pa, '1-mulligan')
+    cards = pa.query_selector_all('[data-mull]'); print('cartes au mulligan', len(cards))
+    cards[0].click(); pa.query_selector_all('[data-mull]')[1].click(); pa.query_selector_all('[data-mull]')[2].click()
+    print('sélection', len(pa.query_selector_all('[data-mull].sel')), pa.inner_text('[data-pl="mullgo"]'))
+    pa.click('[data-pl="mullgo"]'); time.sleep(1.2)
+    print('A attend :', pa.inner_text('.pl-turnp'))
+    shot(pa, '2-attente')
+    pb.click('[data-pl="mullgo"]'); time.sleep(2)
+    print('B après mulligan :', pb.inner_text('.pl-turnp').replace('\n', ' | '))
+    pa.wait_for_function("document.querySelector('.pl-turnp')?.innerText.includes('À toi')", timeout=8000)
+    print('A :', pa.inner_text('.pl-turnp').replace('\n', ' | '))
+    print('bouton A', pa.inner_text('.pl-pass'), pa.is_disabled('.pl-pass'), '| bouton B', pb.is_disabled('.pl-pass'))
+    shot(pa, '3-tour1-A')
+    # A pose une unité de sa main sur le champ de bataille 1 (glisser-déposer)
+    hand = pa.query_selector_all('.pl-hand.mine [data-gc]'); print('main A', len(hand))
+    pa.drag_and_drop('.pl-hand.mine .pl-fan-c:nth-child(1) [data-gc]', '.pl-bf.n1 [data-drop], .pl-bf.n1')
+    time.sleep(1.5)
+    print('libellé champ 1 :', pa.inner_text('.pl-bf.n1 .pl-label'))
+    print('score A :', pa.inner_text('.pl-col.right .pl-score .pl-score-n'))
+    pb.wait_for_function("document.querySelector('.pl-bf.n1 .pl-label')?.innerText.includes('Contrôlé')", timeout=8000)
+    print('vu par B :', pb.inner_text('.pl-bf.n1 .pl-label'), '| score adverse', pb.inner_text('.pl-col.left .pl-score .pl-score-n'))
+    shot(pa, '4-conquete-A'); shot(pb, '4-conquete-B')
+    # Passer le tour : deux clics
+    pa.click('.pl-pass'); time.sleep(.3); print('après 1 clic :', pa.inner_text('.pl-pass'))
+    pa.click('.pl-pass'); time.sleep(2)
+    pb.wait_for_function("document.querySelector('.pl-turnp')?.innerText.includes('À toi')", timeout=8000)
+    print('B :', pb.inner_text('.pl-turnp').replace('\n', ' | '))
+    print('runes B :', [x.inner_text() for x in pb.query_selector_all('.pl-col.right .pl-runes .pl-rune-gem b')])
+    # Score : correction forcée
+    pb.click('.pl-col.right .pl-score'); time.sleep(.3)
+    pb.click('[data-plm="pts:1"]'); time.sleep(.3)
+    print('refus :', pb.inner_text('.pl-force h3'), '|', pb.inner_text('[data-pl="force"]'))
+    shot(pb, '5-forcer')
+    pb.click('[data-pl="force"]'); time.sleep(1.5)
+    print('score B :', pb.inner_text('.pl-col.right .pl-score .pl-score-n'))
+    # Redresser tout → refus + Forcer
+    pb.click('[data-pl="outils"]'); time.sleep(.3); pb.click('[data-plm="redresser"]'); time.sleep(.3)
+    print('refus 2 :', pb.inner_text('.pl-force p'))
+    pb.click('[data-pl="noforce"]')
+    # Clic sur le deck = menu, pas de pioche
+    n0 = pb.inner_text('.pl-baserow.bottom [data-pile="deck"] .pl-pile-n')
+    pb.click('.pl-baserow.bottom [data-pile="deck"]'); time.sleep(.3)
+    print('menu du deck :', [x.inner_text() for x in pb.query_selector_all('.pl-menu button')], '| deck', n0, '→', pb.inner_text('.pl-baserow.bottom [data-pile="deck"] .pl-pile-n'))
+    pb.keyboard.press('Escape')
+    # Journal et historique
+    pa.click('[data-pl="journal"]'); time.sleep(1.5)
+    print('journal A :', len(pa.query_selector_all('.pl-log-list li')), 'lignes')
+    print(pa.inner_text('.pl-log-list'))
+    shot(pa, '6-journal')
+    pa.click('[data-pl="histo"]'); time.sleep(.5)
+    print('historique A :', len(pa.query_selector_all('.pl-log-list li')), 'lignes')
+    shot(pa, '7-historique')
+    # Spectateur
+    ps = page(S, f'{A},{B}', 1920, 1200); ps.wait_for_selector('.pl-board', timeout=15000); time.sleep(2)
+    print('spectateur :', ps.inner_text('.pl-turnp').replace('\n', ' | '), '| passer désactivé', ps.is_disabled('.pl-pass'))
+    shot(ps, '8-spectateur')
+    print('erreurs console :', errs or 'aucune')
+    br.close()
