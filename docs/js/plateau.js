@@ -19,6 +19,11 @@
 // Choix de Bastien : paiement proposé automatiquement, modifiable avant de valider (épuiser = +1 énergie, recycler =
 // +1 puissance du domaine de la rune ; surplus en réserve) ; sorts posés dans le panneau Chaîne, « Résolu » par leur
 // auteur une fois l'effet appliqué à la main ; cibles désignées par clic, surlignées et notées au journal.
+// Étape D (2026-12-13) : déplacements, affrontements, combats, chaîne et priorité (supabase/migration_plateau_combat.sql,
+// règles 144, 308-348, 418-473). Choix de Bastien : priorité stricte (bouton « Passer » ; quand les deux joueurs ont passé,
+// l'auteur du sort applique l'effet puis clique « Résolu ») ; dégâts du combat répartis par une proposition modifiable
+// (attaquant puis défenseur) ; gestes « Puissance ±1 (ce tour) » et « Dégâts ±1 » ; gestes manuels toujours libres.
+// Déplacement standard : glisser une unité prête de la base vers un champ (ou l'inverse) ; Ctrl + clic choisit plusieurs unités.
 // L'état vient de la base (partie_etat, supabase/migration_plateau_jeu.sql) ; chaque action passe par une fonction
 // de la base, et la page se met à jour quand game_sync.seq change (Supabase Realtime).
 (() => {
@@ -28,7 +33,7 @@
 
   let dragId = null;   // carte en cours de glisser
   const P = { g: null, host: null, st: null, players: [], seq: -1, channel: null, menu: null, attach: null, viewer: null, peek: null, busy: 0, loadTimer: null, online: new Set(), abandon: false,
-    force: null, log: null, mull: new Set(), passAsk: false, passTimer: null, play: null };
+    force: null, log: null, mull: new Set(), passAsk: false, passTimer: null, play: null, sel: new Set(), asg: null };
   const PLATEAU = ['base', 'runes', 'champ_bataille', 'legende', 'champion'];
   const ZONE = { main: 'main', base: 'base', runes: 'runes', champ_bataille: 'champ de bataille', champion: 'zone du Champion', defausse: 'défausse', bannissement: 'bannissement', deck: 'deck', deck_runes: 'deck de runes', legende: 'Légende' };
 
@@ -61,12 +66,30 @@
   const kindOf = c => ['unit', 'gear', 'spell'].find(t => c?.card_types?.includes(t)) || null;
   const KIND = { unit: 'Unité', gear: 'Équipement', spell: 'Sort' };
   const PUBLIC = ['base', 'champ_bataille', 'legende', 'champion', 'defausse', 'chaine'];
-  // Gestes refusés par le moteur (raison) ; null = permis. Hors de son tour : libres jusqu'à l'étape D (choix de Bastien).
+  // Étape D : priorité, focus, affrontement, combat
+  const sdBf = () => eng().sd_bf ?? null;
+  const step = () => eng().sd_step || null;
+  const resolving = () => eng().resolving ?? null;
+  const closed = () => chain().length > 0;
+  const nomCarte = gc => gc ? (gc.down && !gc.card ? 'une carte face cachée' : (card(gc.card)?.name_en || '?')) : '?';
+  // Qui peut agir (jouer, déplacer, passer) : mêmes règles que partie_attente (base) ; null = moi
+  function attente() {
+    if (!engine() || !running()) return 'Partie lancée avant le moteur de règles.';
+    if (phase() === 'mulligan') return 'Mulligan en cours.';
+    if (resolving()) { const r = byId(resolving()); return `${nomCarte(r)} se résout : ${pseudo(r?.owner)} applique son effet puis clique « Résolu ».`; }
+    if (step() === 'attribution') return 'Répartition des dégâts du combat en cours.';
+    if (closed() || sdBf()) return eng().priority === me() ? null : `C'est à ${pseudo(eng().priority)} ${closed() ? 'de répondre ou de passer (priorité)' : 'de jouer ou de passer (focus de l\'affrontement)'}.`;
+    if (!myTurn()) return 'Ce n\'est pas ton tour : tu joues quand tu as la priorité (réponse à un sort) ou le focus (affrontement).';
+    if (phase() !== 'action') return 'Les actions se font pendant la phase Action.';
+    return null;
+  }
+  const iHave = () => isPlayer() && running() && engine() && !attente();
+  // Gestes refusés par le moteur (raison) ; null = permis. Gestes manuels libres (choix de Bastien, étape D).
   function refus(fn) {
     if (!engine() || P.g?.status !== 'en_cours') return null;
     if (phase() === 'mulligan' && fn !== 'partie_mulligan') return 'Mulligan en cours : garde ta main ou remplace des cartes d\'abord.';
     if (fn === 'partie_redresser_tout') return 'Le redressement est automatique au début de ton tour (phase Réveil).';
-    if (fn === 'partie_passer_tour' && chain().length) return 'Un sort attend sur la chaîne : résous-le (ou retire-le) avant de passer le tour.';
+    if (fn === 'partie_passer_tour' && (chain().length || sdBf())) return sdBf() ? 'Un affrontement est en cours : termine-le (les deux joueurs passent) avant de passer le tour.' : 'Un sort attend sur la chaîne : résous-le (ou retire-le) avant de passer le tour.';
     return null;
   }
 
@@ -82,6 +105,9 @@
     if (pl.error) { window.RIFT.toast('Joueurs illisibles : ' + pl.error.message); return; }
     P.st = st.data; P.seq = st.data.seq; P.players = pl.data;
     if (phase() !== 'mulligan') P.mull.clear();
+    for (const id of [...P.sel]) { const x = byId(id); if (!x || !mine(x) || !is(x, 'unit') || !['base', 'champ_bataille'].includes(x.zone)) P.sel.delete(id); }
+    if (step() !== 'attribution' || !asgMine()) P.asg = null;
+    else if (!P.asg || P.asg.bf !== sdBf()) P.asg = { bf: sdBf(), rep: proposeAsg() };
     render();
   }
   const loadSoon = () => { clearTimeout(P.loadTimer); P.loadTimer = setTimeout(load, 120); };
@@ -140,9 +166,12 @@
 
   function cardEl(gc, extra = '') {
     const c = card(gc.card), own = mine(gc), hidden = gc.down && !gc.card;
-    const cls = ['pl-card', gc.exhausted ? 'ex' : '', gc.down ? 'down' : '', own ? 'own' : '', targeted().has(gc.id) ? 'tgt' : '', P.attach && own && is(gc, 'unit') && ['base', 'champ_bataille'].includes(gc.zone) && gc.id !== P.attach ? 'target' : ''].join(' ');
+    const cls = ['pl-card', gc.exhausted ? 'ex' : '', gc.down ? 'down' : '', own ? 'own' : '', targeted().has(gc.id) ? 'tgt' : '', P.sel.has(gc.id) ? 'sel' : '', P.attach && own && is(gc, 'unit') && ['base', 'champ_bataille'].includes(gc.zone) && gc.id !== P.attach ? 'target' : ''].join(' ');
     const label = hidden ? 'Carte face cachée' : (c?.name_en || 'Carte');
-    return `<div class="${cls}" data-gc="${gc.id}"${own ? ' draggable="true"' : ''} title="${esc(label)}${gc.exhausted ? ' (épuisée)' : ''}">
+    // Unité en jeu : Puissance (imprimée + équipements + bonus du tour) et dégâts
+    if (gc.pw != null) extra += `<span class="pl-might${gc.mm > 0 ? ' up' : gc.mm < 0 ? ' down' : ''}" title="Puissance ${gc.pw}${gc.mm ? ` (${gc.mm > 0 ? '+' : ''}${gc.mm} ce tour)` : ''}">${gc.pw}</span>`
+      + (gc.damage ? `<span class="pl-dmg" title="${gc.damage} dégât${gc.damage > 1 ? 's' : ''}">${gc.damage}</span>` : '');
+    return `<div class="${cls}" data-gc="${gc.id}"${own ? ' draggable="true"' : ''} title="${esc(label)}${gc.exhausted ? ' (épuisée)' : ''}${gc.pw != null ? ` — Puissance ${gc.pw}${gc.damage ? `, ${gc.damage} dégât(s)` : ''}` : ''}">
         <div class="pl-turn">${hidden ? back() : art(c)}${gc.down && gc.card ? '<span class="pl-flag">Cachée</span>' : ''}${gc.rev ? `<span class="pl-flag">${gc.owner === me() ? 'Montrée' : 'Révélée'}</span>` : ''}${extra}</div>
       </div>`;
   }
@@ -232,23 +261,42 @@
     return `<section class="pl-panel pl-turnp" title="Phases automatiques : Réveil, Début, Canalisation et Pioche se jouent seules au début du tour">
         <h4 class="pl-pill-h">Tour ${eng().turn || '—'}</h4>
         <span class="pl-turn-who${tp === me() && isPlayer() ? ' me' : ''}">${done ? (tp === me() && isPlayer() ? 'À toi de jouer' : 'Tour de ' + pseudo(tp)) : 'Partie terminée'}</span>
-        <ol class="pl-phases">${PHASES.map((p, i) => { const k = Object.keys(PH)[i + 1]; return `<li class="${done && PH[k] === cur ? 'on' : ''}${done && Object.keys(PH).indexOf(k) < Object.keys(PH).indexOf(ph) ? ' past' : ''}">${p}</li>`; }).join('')}</ol></section>`;
+        <ol class="pl-phases">${PHASES.map((p, i) => { const k = Object.keys(PH)[i + 1]; return `<li class="${done && PH[k] === cur ? 'on' : ''}${done && Object.keys(PH).indexOf(k) < Object.keys(PH).indexOf(ph) ? ' past' : ''}">${p}</li>`; }).join('')}</ol>
+        ${done ? stateLine() : ''}</section>`;
+  }
+  // État de la priorité (étape D) : qui doit agir maintenant
+  function stateLine() {
+    const bf = sdBf() && byId(sdBf()), name = bf ? bfLabel(bf) : '';
+    let t = '', me2 = false;
+    if (resolving()) { const r = byId(resolving()); t = `${esc(nomCarte(r))} se résout : ${pseudo(r?.owner)} applique l'effet puis « Résolu »`; me2 = r?.owner === me(); }
+    else if (step() === 'attribution') {
+      const a = eng().assign || {}, who = !a[eng().attacker] ? eng().attacker : eng().defender;
+      t = `Combat sur ${name} : ${pseudo(who)} répartit ses dégâts`; me2 = who === me();
+    } else if (closed()) { t = `Chaîne : priorité à ${pseudo(eng().priority)}`; me2 = eng().priority === me(); }
+    else if (bf) { t = `${eng().sd_combat ? 'Combat' : 'Affrontement'} sur ${name} : focus à ${pseudo(eng().focus)}`; me2 = eng().focus === me(); }
+    if (!t) return '';
+    return `<span class="pl-state${me2 && isPlayer() ? ' me' : ''}" title="Priorité et focus : règles 312-313, 341-348">${t}</span>`;
   }
   function passBtn() {
+    if (running() && engine() && (closed() || sdBf() || resolving())) {
+      const why = attente(), can = isPlayer() && !why && !resolving();
+      const t = !isPlayer() ? 'Réservé aux joueurs' : why || (closed() ? 'Passer la priorité : si les deux joueurs passent à la suite, le dernier sort se résout' : 'Passer le focus : si les deux joueurs passent à la suite, l\'affrontement se termine');
+      return `<button type="button" class="pl-pass prio" data-pl="passerprio"${can ? '' : ' disabled'} title="${esc(t)}">${ico(I.passer)}${can ? 'Passer' : resolving() ? 'Résolution…' : step() === 'attribution' ? 'Dégâts du combat…' : 'En attente…'}</button>`;
+    }
     const can = running() && engine() && myTurn() && phase() === 'action';
     const t = !isPlayer() ? 'Réservé aux joueurs' : !engine() ? 'Partie lancée avant le moteur de règles' : phase() === 'mulligan' ? 'Après le mulligan' : !myTurn() ? 'Ce n\'est pas ton tour' : 'Fin du tour, puis début du tour adverse (deux clics)';
     return `<button type="button" class="pl-pass${P.passAsk && can ? ' ask' : ''}" data-pl="passer"${can ? '' : ' disabled'} title="${t}">${ico(I.passer)}${P.passAsk && can ? 'Confirmer : passer' : 'Passer le tour'}</button>`;
   }
-  // Chaîne (étape C) : sorts joués, le dernier en haut ; leur auteur clique « Résolu » une fois l'effet appliqué à la main.
-  // Priorité, passes et résolution automatique : étape D.
+  // Chaîne (étape C) : sorts joués, le dernier en haut. Étape D : quand les deux joueurs ont passé la priorité, le dernier
+  // sort se résout ; son auteur applique l'effet à la main puis clique « Résolu ».
   function chainPanel() {
     const list = chain().slice().reverse(), drop = isPlayer() && running() ? ' data-drop="chaine"' : '';
     const name = id => { const x = byId(id); return x ? (x.down && !x.card ? 'carte face cachée' : esc(card(x.card)?.name_en || '?')) : '?'; };
     return `<section class="pl-panel pl-chain"${drop} title="Sorts en attente de résolution (le dernier ajouté se résout d'abord)">
         <h4>${ico(I.chaine)}Chaîne${list.length ? ` · ${list.length}` : ''}</h4>
-        ${list.length ? `<div class="pl-chain-list">${list.map((x, i) => `<div class="pl-chain-it${i ? '' : ' top'}">${cardEl(x)}
+        ${list.length ? `<div class="pl-chain-list">${list.map((x, i) => `<div class="pl-chain-it${i ? '' : ' top'}${resolving() === x.id ? ' res' : ''}">${cardEl(x)}
             <div class="pl-chain-txt"><b>${esc(card(x.card)?.name_en || '?')}</b><span>${pseudo(x.owner)}${x.tg?.length ? ` → ${x.tg.map(name).join(', ')}` : ''}</span>
-            ${mine(x) ? `<button type="button" class="pill glass" data-pl="resoudre" data-id="${x.id}" title="L'effet a été appliqué à la main : le sort va dans ta défausse">Résolu</button>` : ''}</div></div>`).join('')}</div>`
+            ${resolving() === x.id ? (mine(x) ? `<button type="button" class="pill glass" data-pl="resoudre" data-id="${x.id}" title="Les deux joueurs ont passé : applique l'effet à la main, puis clique ici (le sort va dans ta défausse)">Résolu</button>` : '<span class="pl-tag">Se résout</span>') : ''}</div></div>`).join('')}</div>`
           : `<div class="pl-chain-box">${ico(I.etoile, 'big')}<span>Aucun effet en attente</span><span class="pl-soon">Glisse un sort ici pour le jouer</span></div>`}</section>`;
   }
 
@@ -276,17 +324,22 @@
           <div class="pl-row">${units(of(owner, 'base'))}</div></div></div>`;
   }
 
-  // Contrôle : moteur (champ « ctrl ») ; contesté quand les deux joueurs ont des unités face visible
-  function control(bf, at) {
+  // Contrôle (moteur : « ctrl »), contestation (« cb ») et affrontement / combat en cours (étape D)
+  function control(bf) {
     if (!engine()) return { cls: '', txt: '' };
-    const units = o => at(o).some(x => !x.down && is(x, 'unit'));
-    if (units(bottomId()) && units(topId())) return { cls: ' contest', txt: 'Contesté' + (bf.ctrl ? ' · contrôlé par ' + pseudo(bf.ctrl) : '') };
+    const own = bf.ctrl ? (bf.ctrl === bottomId() ? ' ctrl-b' : ' ctrl-t') : '';
+    const who = bf.ctrl ? 'contrôlé par ' + pseudo(bf.ctrl) : 'libre';
+    if (sdBf() === bf.id) {
+      const c = eng().sd_combat, st = step() === 'attribution';
+      return { cls: own + (c ? ' combat' : ' sd'), txt: (c ? `Combat : ${pseudo(eng().attacker)} attaque` : `Affrontement (${pseudo(bf.cb)})`) + (st ? ' · dégâts' : ` · focus : ${pseudo(eng().focus)}`) + ` · ${who}` };
+    }
+    if (bf.cb) return { cls: own + ' contest', txt: `Contesté par ${pseudo(bf.cb)} · ${who}` };
     if (!bf.ctrl) return { cls: '', txt: 'Libre' };
-    return { cls: bf.ctrl === bottomId() ? ' ctrl-b' : ' ctrl-t', txt: 'Contrôlé par ' + pseudo(bf.ctrl) };
+    return { cls: own, txt: 'Contrôlé par ' + pseudo(bf.ctrl) };
   }
   function bfBand(bf, i) {
     const b = bottomId(), t = topId(), at = owner => of(owner, 'champ_bataille').filter(x => x.bf === bf.id);
-    const k = control(bf, at);
+    const k = control(bf);
     const drop = isPlayer() && running() ? ` data-drop="champ_bataille" data-bf="${bf.id}"` : '';
     return `<div class="pl-zone pl-bf n${i + 1}${k.cls}"${drop}>
         <div class="pl-bf-card"><div class="pl-card bfc" data-gc="${bf.id}" title="${bfLabel(bf)} — apporté par ${pseudo(bf.owner)}">${art(card(bf.card), 'big landscape')}</div></div>
@@ -360,7 +413,7 @@
         ${P.attach ? `<div class="pl-attach">Clique sur une de tes unités pour y attacher <b>${esc(card(byId(P.attach)?.card)?.name_en || 'l\'équipement')}</b>. <button type="button" class="link-btn" data-pl="noattach">Annuler (Échap)</button></div>` : ''}
         <aside class="pl-preview" hidden></aside>
       </div>
-      ${P.play ? playEl() : ''}${P.viewer ? viewerEl() : ''}${P.peek ? peekEl() : ''}${P.log ? logEl() : ''}${mullEl()}${P.force ? forceEl() : ''}${P.menu ? menuEl() : ''}</div>`;
+      ${P.play ? playEl() : asgEl()}${P.viewer ? viewerEl() : ''}${P.peek ? peekEl() : ''}${P.log ? logEl() : ''}${mullEl()}${P.force ? forceEl() : ''}${P.menu ? menuEl() : ''}</div>`;
     if (P.log) { const l = host.querySelector('.pl-log-list'); if (l) l.scrollTop = atEnd ? l.scrollHeight : keep; }
   }
 
@@ -431,7 +484,17 @@
   function menuItems(gc) {
     const it = [], own = mine(gc), c = card(gc.card), bfs = battlefields();
     if (gc.card) it.push(['Fiche de la carte', 'fiche']);
-    if (!own) return it;
+    // Étape D : Puissance et dégâts d'une unité en jeu (les siennes et celles de l'adversaire : effets appliqués à la main)
+    const mod = gc.pw != null && isPlayer() && running() && engine()
+      ? [['Puissance +1 (ce tour)', 'mod:puissance:1'], ['Puissance −1 (ce tour)', 'mod:puissance:-1'], ['Dégâts +1', 'mod:degats:1'], ...(gc.damage ? [['Dégâts −1', 'mod:degats:-1']] : [])] : [];
+    if (!own) return [...it, ...mod];
+    if (gc.pw != null && engine() && ['base', 'champ_bataille'].includes(gc.zone)) {
+      const n = P.sel.has(gc.id) && P.sel.size > 1 ? ` (${P.sel.size} unités)` : '';
+      if (gc.zone === 'base') bfs.forEach(bf => it.push([`Déplacer vers ${bfLabel(bf)}${n}`, 'bouger:champ_bataille:' + bf.id]));
+      else it.push([`Déplacer vers ta base${n}`, 'bouger:base']);
+      it.push([P.sel.has(gc.id) ? 'Retirer de la sélection' : 'Ajouter à la sélection (Ctrl + clic)', 'sel']);
+    }
+    it.push(...mod);
     const z = gc.zone, rune = is(gc, 'rune'), fixedBf = z === 'champ_bataille' && gc.bf == null;
     if (fixedBf || z === 'hors_jeu') return it;
     if (PLATEAU.includes(z)) it.push([gc.exhausted ? 'Redresser' : 'Épuiser', 'exhaust']);
@@ -452,8 +515,9 @@
     if (hand && k === 'spell') it.push(['Jouer (sur la chaîne)…', 'play:chaine']);
     if (hand && (k === 'unit' || k === 'gear')) it.push(['Jouer en base…', 'play:base']);
     if (hand && k === 'unit') bfs.forEach(bf => it.push([`Jouer sur ${bfLabel(bf)}…`, 'play:champ_bataille:' + bf.id]));
-    if (z !== 'base') it.push([hand ? 'Poser en base (sans payer)' : 'Vers la base', 'to:base']);
-    bfs.forEach(bf => { if (!(z === 'champ_bataille' && gc.bf === bf.id)) it.push([hand ? `Poser sur ${bfLabel(bf)} (sans payer)` : `Sur ${bfLabel(bf)}`, 'bf:' + bf.id]); });
+    const geste = gc.pw != null ? ' (geste, sans règle)' : '';   // unité en jeu : le déplacement standard est plus haut
+    if (z !== 'base') it.push([hand ? 'Poser en base (sans payer)' : 'Vers la base' + geste, 'to:base']);
+    bfs.forEach(bf => { if (!(z === 'champ_bataille' && gc.bf === bf.id)) it.push([hand ? `Poser sur ${bfLabel(bf)} (sans payer)` : `Sur ${bfLabel(bf)}${geste}`, 'bf:' + bf.id]); });
     if (z === 'main' || (z === 'champ_bataille' && !gc.down)) bfs.forEach(bf => it.push([`Face cachée sur ${bfLabel(bf)}`, 'hide:' + bf.id]));
     if (is(gc, 'gear')) {
       if (gc.att) it.push(['Détacher', 'detach']);
@@ -508,6 +572,9 @@
     else if (k === 'hide') await move(gc, 'champ_bataille', { bf: +v, cachee: true });
     else if (k === 'detach') await act('partie_attacher', { p_card: gc.id, p_hote: null }, () => { gc.att = null; });
     else if (k === 'attach') { P.attach = gc.id; render(); }
+    else if (k === 'mod') await act('partie_modifier', { p_card: gc.id, p_quoi: v, p_delta: +w }, () => { if (v === 'degats') gc.damage += +w; else { gc.mm = (gc.mm || 0) + +w; gc.pw = Math.max(0, gc.pw + +w); } });
+    else if (k === 'bouger') await bouger(gc, v, w ? +w : null);
+    else if (k === 'sel') { toggleSel(gc); }
   }
 
   async function tool(a) {
@@ -603,11 +670,9 @@
     const c = card(gc.card), k = kindOf(c);
     if (!engine()) return 'Partie lancée avant le moteur de règles.';
     if (phase() === 'mulligan') return 'Mulligan en cours.';
-    if (!kw(c, 'Reaction')) {
-      if (!myTurn()) return 'Ce n\'est pas ton tour : hors de ton tour, seules les cartes [Reaction] se jouent' + (kw(c, 'Action') ? ' (les cartes [Action] aussi, pendant un affrontement : étape D).' : '.');
-      if (phase() !== 'action') return 'Les cartes se jouent pendant la phase Action.';
-      if (chain().length) return 'Un sort attend sur la chaîne : seules les cartes [Reaction] se jouent avant sa résolution.';
-    }
+    const w = attente(); if (w) return w;
+    if (closed() && !kw(c, 'Reaction')) return 'Un sort attend sur la chaîne : seules les cartes [Reaction] se jouent avant sa résolution.';
+    if (sdBf() && !closed() && !kw(c, 'Reaction') && !kw(c, 'Action')) return 'Pendant un affrontement, seules les cartes [Action] et [Reaction] se jouent.';
     if (k === 'gear' && pl.zone !== 'base') return 'Un équipement se joue dans ta base.';
     if (k === 'unit' && pl.zone === 'champ_bataille' && byId(pl.bf)?.ctrl !== me()) return 'Une unité se joue dans ta base ou sur un champ de bataille que tu contrôles.';
     if (b.manque.length) return `Ressources insuffisantes : il manque ${b.manque.join(' et ')}.`;
@@ -626,7 +691,7 @@
       P.st.cards = P.st.cards.filter(x => !re.includes(x.id));
       Object.assign(gc, { zone: pl.zone, bf: pl.zone === 'champ_bataille' ? pl.bf : null, exhausted: k === 'unit', pos: 1e9, tg: pl.zone === 'chaine' ? pl.tg : null });
     }, true);
-    if (ok) window.RIFT.toast(`${c?.name_en || 'Carte'} jouée${k === 'spell' ? ' : applique son effet, puis « Résolu » dans la Chaîne' : ''}.`);
+    if (ok) window.RIFT.toast(`${c?.name_en || 'Carte'} jouée${k === 'spell' ? ' : quand les deux joueurs auront passé, applique son effet puis « Résolu »' : ''}.`);
   }
   function toggleTarget(gc) {
     const pl = P.play;
@@ -638,10 +703,89 @@
     render();
   }
   async function resolve(gc) {
-    const newer = chain().some(x => x.pos > gc.pos);
     const go = f => act('partie_resoudre', { p_card: gc.id, p_force: f }, () => { Object.assign(gc, { zone: 'defausse', tg: null, pos: 1e9 }); }, true);
-    if (newer) { P.force = { why: 'Le dernier sort ajouté à la chaîne se résout d\'abord (règle 340.1).', run: () => go(true) }; render(); return; }
+    const r = resolving();
+    const why = r && r !== gc.id ? `${nomCarte(byId(r))} se résout d'abord.`
+      : !r ? 'Un sort se résout quand les deux joueurs ont passé la priorité (bouton « Passer », règles 338-340).' : null;
+    if (why) { P.force = { why, run: () => go(true) }; render(); return; }
     return go(false);
+  }
+
+  // ---------- Déplacement standard (étape D, règle 144) ----------
+  function toggleSel(gc) {
+    if (!mine(gc) || gc.pw == null || !['base', 'champ_bataille'].includes(gc.zone)) return;
+    if (P.sel.has(gc.id)) P.sel.delete(gc.id); else P.sel.add(gc.id);
+    render();
+  }
+  function refusBouger(list, zone, bf) {
+    if (!engine()) return 'Partie lancée avant le moteur de règles : utilise les gestes du menu.';
+    if (sdBf() || closed()) return 'Pas de déplacement pendant un affrontement ou quand un sort attend sur la chaîne (règle 144.1).';
+    const w = attente(); if (w) return w;
+    if (list.some(x => x.exhausted)) return 'Une unité épuisée ne se déplace pas : le déplacement épuise l\'unité (règle 144.2).';
+    if (zone === 'champ_bataille' && list.some(x => x.zone === 'champ_bataille')) return 'D\'un champ de bataille à un autre, il faut le mot-clé [Ganking] (étape E) : passe par ta base.';
+    return null;
+  }
+  // Unités déplacées : la sélection (Ctrl + clic) si la carte en fait partie, sinon la carte seule
+  async function bouger(gc, zone, bf, forced = false) {
+    const ids = P.sel.has(gc.id) ? [...P.sel] : [gc.id];
+    const list = ids.map(byId).filter(x => x && !(x.zone === zone && (x.bf ?? null) === (bf ?? null)));
+    if (!list.length) return;
+    const why = !forced && refusBouger(list, zone, bf);
+    if (why) { closeMenu(); P.force = { why, run: () => bouger(gc, zone, bf, true) }; render(); return; }
+    P.sel.clear();
+    return act('partie_bouger', { p_cartes: list.map(x => x.id), p_zone: zone, p_bf: bf ?? null, p_force: !!forced }, () => {
+      for (const x of list) { Object.assign(x, { zone, bf: zone === 'champ_bataille' ? bf : null, exhausted: true, pos: 1e9 }); for (const e of cards().filter(y => y.att === x.id)) Object.assign(e, { zone, bf: x.bf }); }
+    }, true);
+  }
+
+  // ---------- Combat : répartition des dégâts (étape D, règle 467) ----------
+  const foes = () => { const a = eng().attacker, d = eng().defender, o = me() === a ? d : a;
+    return of(o, 'champ_bataille').filter(x => x.bf === sdBf() && !x.down && x.pw != null); };
+  const mySide = () => of(me(), 'champ_bataille').filter(x => x.bf === sdBf() && !x.down && x.pw != null);
+  const total = () => mySide().reduce((a, x) => a + (x.pw || 0), 0);
+  const letal = x => Math.max(Math.max(x.pw || 0, 1) - (x.damage || 0), 1);
+  // À moi de répartir : combat en cours, je participe, pas encore fait, l'attaquant d'abord
+  function asgMine() {
+    const a = eng().assign || {}, at = eng().attacker, de = eng().defender;
+    if (!isPlayer() || step() !== 'attribution' || a[me()]) return false;
+    return me() === at || (me() === de && !!a[at]);
+  }
+  // Proposition : dégâts mortels sur chaque unité dans l'ordre du plateau, le reste sur la dernière
+  function proposeAsg() {
+    const list = foes(); let n = total(); const rep = {};
+    list.forEach((x, i) => { const k = i === list.length - 1 ? n : Math.min(n, letal(x)); if (k > 0) { rep[x.id] = k; n -= k; } });
+    return rep;
+  }
+  function refusAsg(rep) {
+    const list = foes(), s = Object.values(rep).reduce((a, b) => a + b, 0), t = total();
+    if (s !== t) return `Répartis exactement ${t} dégâts (la Puissance totale de tes unités) : ${s} répartis.`;
+    if (list.filter(x => (rep[x.id] || 0) >= 1 && (rep[x.id] || 0) < letal(x)).length > 1) return 'Une unité reçoit des dégâts mortels avant que la suivante en reçoive (règle 467.2.c).';
+    if (list.some(x => (rep[x.id] || 0) > letal(x)) && list.some(x => (rep[x.id] || 0) < letal(x))) return 'Pas plus que les dégâts mortels sur une unité tant qu\'une autre n\'a pas reçu les siens (règle 467.2.c).';
+    return null;
+  }
+  async function asgGo(forced) {
+    const rep = P.asg?.rep || {}, why = !forced && refusAsg(rep);
+    if (why) { P.force = { why, run: () => asgGo(true) }; render(); return; }
+    const body = Object.fromEntries(Object.entries(rep).filter(([, n]) => n > 0).map(([k, n]) => [k, n]));
+    P.asg = null;
+    await act('partie_attribuer', { p_rep: body, p_force: !!forced }, null, true);
+  }
+  function asgEl() {
+    if (!asgMine() || !P.asg) return '';
+    const list = foes(), rep = P.asg.rep, t = total(), s = Object.values(rep).reduce((a, b) => a + b, 0), why = refusAsg(rep);
+    const bf = byId(sdBf()), role = me() === eng().attacker ? 'Tu attaques' : 'Tu défends';
+    const theirs = eng().assign?.[eng().attacker];
+    return `<div class="pl-play pl-asg" role="dialog" aria-label="Répartition des dégâts">
+        <div><b>Combat sur ${bf ? bfLabel(bf) : '?'}</b><span class="col-muted">${role} · tes unités : ${t} de Puissance à répartir</span></div>
+        ${me() === eng().defender && theirs ? `<p class="col-muted">${pseudo(eng().attacker)} a réparti : ${Object.entries(theirs).map(([k, n]) => `${esc(nomCarte(byId(+k)))} ${n}`).join(', ') || 'rien'}.</p>` : ''}
+        <div class="pl-play-sec"><h5>Unités adverses <button type="button" class="link-btn" data-pl="asgauto" title="Revenir à la proposition automatique">Proposition auto</button></h5>
+          ${list.map(x => { const n = rep[x.id] || 0, l = letal(x);
+            return `<div class="pl-asg-row"><div class="pl-card">${art(card(x.card))}</div><span><b>${esc(nomCarte(x))}</b><small>Puissance ${x.pw}${x.damage ? `, ${x.damage} dégât(s)` : ''} · mortel : ${l}</small></span>
+              <span class="pl-step"><button type="button" data-pl="asgstep" data-id="${x.id}" data-s="-1"${n ? '' : ' disabled'}>−</button><b class="${n >= l ? 'kill' : ''}">${n}</b><button type="button" data-pl="asgstep" data-id="${x.id}" data-s="1">+</button></span></div>`; }).join('')}
+          <p class="pl-play-sum ${s === t ? 'ok' : 'ko'}">${s} / ${t} répartis</p></div>
+        <p class="col-muted">Tank et Backline (mots-clés) : étape E. Dégâts infligés quand les deux joueurs ont validé.</p>
+        ${why ? `<p class="pl-play-why">${esc(why)}</p>` : ''}
+        <div class="jr-actions"><button type="button" class="primary" data-pl="asggo">${why ? 'Valider…' : 'Valider'}</button></div></div>`;
   }
   function playEl() {
     const pl = P.play, gc = byId(pl.id), c = card(gc?.card);
@@ -688,10 +832,11 @@
     box.innerHTML = `<span class="art big"><img src="${esc(c.image_url)}" alt="" onload="riftImgLoaded(this)"></span><b>${esc(c.name_en)}</b>${gc.exhausted ? '<span class="col-muted">Épuisée</span>' : ''}`;
     box.hidden = false;
     // Placé sur le panneau du suivi du tour (demande de Bastien, 2026-12-13), centré sur lui, sans sortir du plateau
-    const board = P.host.querySelector('.pl-board'), turn = P.host.querySelector(P.play ? '.pl-col.right' : '.pl-turnp');
+    const side = P.play || (P.asg && asgMine());
+    const board = P.host.querySelector('.pl-board'), turn = P.host.querySelector(side ? '.pl-col.right' : '.pl-turnp');
     if (board && turn) {
       const b = board.getBoundingClientRect(), t = turn.getBoundingClientRect(), h = box.offsetHeight;
-      box.style.left = (P.play ? t.right - b.left - box.offsetWidth : t.left - b.left) + 'px';
+      box.style.left = (side ? t.right - b.left - box.offsetWidth : t.left - b.left) + 'px';
       box.style.top = Math.max(4, Math.min(b.height - h - 4, t.top - b.top + (t.height - h) / 2)) + 'px';
     }
   }
@@ -718,6 +863,9 @@
     // Depuis la main ou la zone du Champion vers le plateau : jouer la carte (paiement), sauf face cachée (geste)
     if (engine() && ['main', 'champion'].includes(gc.zone) && ['base', 'champ_bataille', 'chaine'].includes(t.zone) && kindOf(card(gc.card)))
       return openPlay(gc, t.zone, t.bf);
+    // Unité en jeu vers sa base ou un champ de bataille : déplacement standard (étape D) ; face cachée : geste
+    if (engine() && gc.pw != null && ['base', 'champ_bataille'].includes(gc.zone) && ['base', 'champ_bataille'].includes(t.zone))
+      return bouger(gc, t.zone, t.bf);
     return move(gc, t.zone, { bf: t.bf, cachee: t.zone === 'champ_bataille' && gc.zone === 'champ_bataille' && gc.down });
   }
 
@@ -768,6 +916,7 @@
           }
           return;
         }
+        if ((e.ctrlKey || e.metaKey || e.shiftKey) && mine(gc) && gc.pw != null && ['base', 'champ_bataille'].includes(gc.zone)) { toggleSel(gc); return; }
         if (mine(gc) && PLATEAU.includes(gc.zone) && !(gc.zone === 'champ_bataille' && gc.bf == null)) exhaust(gc);
         else if (gc.card) C.openCard(gc.card);
         return;
@@ -805,6 +954,10 @@
       P.passAsk = false; clearTimeout(P.passTimer);
       return act('partie_passer_tour', {});
     }
+    if (a === 'passerprio') return act('partie_passer', {});
+    if (a === 'asgauto') { P.asg.rep = proposeAsg(); render(); return; }
+    if (a === 'asgstep') { const id = t.dataset.id, r = P.asg.rep; r[id] = Math.max(0, (r[id] || 0) + +t.dataset.s); if (!r[id]) delete r[id]; render(); return; }
+    if (a === 'asggo') return asgGo(false);
     if (a === 'score') { const r = t.getBoundingClientRect(); return openMenu(r.left, r.top - 90, { pile: 'score' }); }
     if (a === 'journal' || a === 'histo') { P.log = P.log === a ? null : a; P.viewer = null; render(); return scrollLog(); }
     if (a === 'closelog') { P.log = null; render(); return; }
@@ -865,6 +1018,7 @@
     else if (P.attach) { P.attach = null; render(); }
     else if (P.peek) { P.peek = null; render(); }
     else if (P.viewer) { P.viewer = null; render(); }
+    else if (P.sel.size) { P.sel.clear(); render(); }
   });
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'plPeekN') P.host.querySelector('[data-pl="peekgo"]')?.click(); });
 
@@ -879,7 +1033,7 @@
       if (!P.host) { P.host = document.createElement('div'); P.host.className = 'pl-host'; bind(P.host); }
       place.appendChild(P.host);
       document.body.classList.add('pl-on');            // barre de Rift+ masquée, pas de défilement
-      if (!same) { P.st = null; P.players = []; P.seq = -1; P.online = new Set(); P.abandon = false; P.menu = P.attach = P.viewer = P.peek = P.force = P.log = P.play = null; P.mull = new Set(); P.passAsk = false; subscribe(g.id); load(); }
+      if (!same) { P.st = null; P.players = []; P.seq = -1; P.online = new Set(); P.abandon = false; P.menu = P.attach = P.viewer = P.peek = P.force = P.log = P.play = null; P.mull = new Set(); P.sel = new Set(); P.asg = null; P.passAsk = false; subscribe(g.id); load(); }
       render();
     },
     owns: (id, status) => P.g?.id === id && P.g.status === status && !!P.host?.isConnected,

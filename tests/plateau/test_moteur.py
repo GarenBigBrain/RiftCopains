@@ -110,16 +110,24 @@ bfs = dict(q("select card_id, id from game_cards where game_id=%s and zone='cham
 b1, b5 = bfs['B1'], bfs['B5']
 units = lambda u: [x[0] for x in q("select id from game_cards where game_id=%s and owner_id=%s and zone='main' order by position", (g, str(u)))]
 u = units(T)
+# Étape D : l'arrivée sur un champ ouvre un affrontement ; le contrôle s'établit quand les deux joueurs ont passé
+def passer_tout():
+    for _ in range(4):
+        pr = q1("select priority from games where id=%s", (g,))
+        if not pr or q1("select sd_bf from games where id=%s", (g,)) is None: return
+        r, e = call(uuid.UUID(pr), 'partie_passer', p_game=g); assert not e, e
 r, e = call(T, 'partie_deplacer', p_game=g, p_card=u[0], p_zone='champ_bataille', p_bf=b1); check(not e, 'unité posée sur B1')
+check(q1("select sd_bf from games where id=%s", (g,)) == b1 and q1("select controller from game_cards where id=%s", (b1,)) is None, 'affrontement ouvert sur B1, pas encore de contrôle')
+passer_tout()
 check(q1("select controller from game_cards where id=%s", (b1,)) == str(T) and pts(T) == 1, 'conquête de B1 : +1 point')
-r, e = call(T, 'partie_deplacer', p_game=g, p_card=u[1], p_zone='champ_bataille', p_bf=b5)
+r, e = call(T, 'partie_deplacer', p_game=g, p_card=u[1], p_zone='champ_bataille', p_bf=b5); passer_tout()
 check(pts(T) == 2, 'conquête de B5 : +1 point')
 r, e = call(T, 'partie_deplacer', p_game=g, p_card=u[1], p_zone='base')
 check(q1("select controller from game_cards where id=%s", (b5,)) is None, 'B5 vide : plus contrôlé')
-r, e = call(T, 'partie_deplacer', p_game=g, p_card=u[1], p_zone='champ_bataille', p_bf=b5)
+r, e = call(T, 'partie_deplacer', p_game=g, p_card=u[1], p_zone='champ_bataille', p_bf=b5); passer_tout()
 check(q1("select controller from game_cards where id=%s", (b5,)) == str(T) and pts(T) == 2, 'reprise de B5 le même tour : pas de second point')
 r, e = call(T, 'partie_deplacer', p_game=g, p_card=u[2], p_zone='champ_bataille', p_bf=b1, p_cachee=True)
-check(not e and pts(T) == 2, 'carte face cachée : sans effet sur le contrôle')
+check(not e and pts(T) == 2 and q1("select sd_bf from games where id=%s", (g,)) is None, 'carte face cachée : sans effet sur le contrôle')
 st = etat(O, g)
 leak = [l['body'] for l in st['log'] if l['kind'] == 'geste' and 'Unit' in l['body'] and 'face cachée' in l['body']]
 check(not leak, 'journal : carte face cachée jamais nommée')
@@ -127,6 +135,7 @@ call(T, 'partie_passer_tour', p_game=g)
 uo = units(O)
 r, e = call(O, 'partie_deplacer', p_game=g, p_card=uo[0], p_zone='champ_bataille', p_bf=b1)
 check(q1("select controller from game_cards where id=%s", (b1,)) == str(T) and pts(O) == 0, 'B1 contesté : contrôle inchangé')
+check(q1("select sd_combat from games where id=%s", (g,)) and q1("select attacker from games where id=%s", (g,)) == str(O), 'combat ouvert : Bob attaque')
 call(O, 'partie_passer_tour', p_game=g)
 check(pts(T) == 4, 'tenue de B1 et B5 au tour suivant : +2 points')
 
@@ -134,8 +143,9 @@ check(pts(T) == 4, 'tenue de B1 et B5 au tour suivant : +2 points')
 q("update game_players set points = 7 where game_id=%s and user_id=%s", (g, str(O)))
 q("update game_players set points = 5 where game_id=%s and user_id=%s", (g, str(T)))
 h0 = hand(O)
-# Bob retire l'unité de Alice ? non : Alice retire la sienne de B1 → Bob reste seul et conquiert
+# Alice retire son unité de B1 pendant le combat → Bob reste seul, gagne le combat et conquiert
 r, e = call(T, 'partie_deplacer', p_game=g, p_card=u[0], p_zone='base')
+passer_tout()
 check(q1("select controller from game_cards where id=%s", (b1,)) == str(O), 'Bob seul sur B1 : contrôle')
 check(pts(O) == 7 and hand(O) == h0 + 1, 'dernier point refusé (B5 non marqué ce tour) : pioche à la place')
 check(any('au lieu du dernier point' in l['body'] for l in etat(A, g)['log']), 'journal : dernier point')

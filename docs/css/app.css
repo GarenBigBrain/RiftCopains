@@ -875,3 +875,26 @@ body.pl-on #nav,body.pl-on #mobileHead{display:none!important}
 .pl-tgchip button{background:none;border:0;color:var(--text);cursor:pointer;font-size:14px;line-height:1}
 .pl-board [data-drop="chaine"].over{outline:2px solid #ffb347}
 .pl-pay-row>span{white-space:nowrap}
+/* Plateau en ligne, étape D (2026-12-13) : Puissance et dégâts, sélection, affrontement, combat, priorité */
+.pl-might{position:absolute;z-index:4;right:4%;bottom:4%;display:grid;place-items:center;min-width:2.6cqh;height:2.6cqh;padding:0 .4cqh;border-radius:1.3cqh;font-size:1.45cqh;font-weight:800;color:#fff;background:linear-gradient(180deg,#5b4bd8,#30217e);border:1px solid #cbbcff;box-shadow:0 0 .8cqh #7b5cff90;text-shadow:0 1px 2px #000a}
+.pl-might.up{background:linear-gradient(180deg,#2f9d63,#145c37);border-color:#9ff0bb}
+.pl-might.down{background:linear-gradient(180deg,#a13a4c,#5c1624);border-color:#ffb3bd}
+.pl-dmg{position:absolute;z-index:4;left:4%;bottom:4%;display:grid;place-items:center;min-width:2.4cqh;height:2.4cqh;padding:0 .3cqh;border-radius:50%;font-size:1.35cqh;font-weight:800;color:#fff;background:radial-gradient(circle at 35% 30%,#ff8a7a,#c62a2a 60%,#6d0c12);border:1px solid #ffd0c8;box-shadow:0 0 .9cqh #ff4a4aa0}
+.pl-card.ex .pl-might,.pl-card.ex .pl-dmg{transform:rotate(-90deg)}
+.pl-card.ex .pl-dmg{left:auto;right:4%;bottom:auto;top:4%}
+.pl-card.sel .art,.pl-card.sel .pl-back{box-shadow:0 0 0 2px #5fe0ff,0 0 1.6cqh #5fe0ffb0}
+.pl-bf.sd{outline:2px solid #ffd36a;outline-offset:-2px;box-shadow:0 0 2.2cqh #ffb347a0,inset 0 0 2.5cqh #ffb34740}
+.pl-bf.combat{outline:2px solid #ff5b6e;outline-offset:-2px;box-shadow:0 0 2.4cqh #ff4a5ec0,inset 0 0 3cqh #ff4a5e45}
+.pl-bf.sd .pl-ctrl{color:#ffe6a8}
+.pl-bf.combat .pl-ctrl{color:#ffc2ca}
+.pl-state{display:block;margin-top:.6cqh;text-align:center;font-size:1.25cqh;line-height:1.3;color:#d9ceff;padding:.4cqh .6cqh;border-radius:1cqh;background:#ffffff0d;border:1px solid #ffffff1f}
+.pl-state.me{color:#ffe6a8;border-color:#ffd36a80;box-shadow:0 0 1cqh #ffb34750;font-weight:700}
+.pl-pass.prio{background:linear-gradient(90deg,#b0581f,#e08a2f 55%,#f0b43a);border-color:#ffe0a0;box-shadow:0 0 1.8cqh #ffb34790}
+.pl-chain-it.res{border-color:#7ee2a0;box-shadow:0 0 1.2cqh #7ee2a070}
+.pl-asg{--cw:48px}
+.pl-asg>div:first-child{display:grid;gap:3px}
+.pl-asg>div:first-child b{font-size:15px}
+.pl-asg-row{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:4px 0}
+.pl-asg-row>span:nth-child(2){display:grid;gap:2px}
+.pl-asg-row small{color:var(--muted)}
+.pl-step b.kill{color:#ff9aa8}
