@@ -898,3 +898,14 @@ body.pl-on #nav,body.pl-on #mobileHead{display:none!important}
 .pl-asg-row>span:nth-child(2){display:grid;gap:2px}
 .pl-asg-row small{color:var(--muted)}
 .pl-step b.kill{color:#ff9aa8}
+
+/* Plateau : mots-clés (étape E1) */
+.pl-kws{position:absolute;z-index:4;left:3%;top:3%;right:3%;display:flex;flex-wrap:wrap;gap:.25cqh;pointer-events:none}
+.pl-kws i{font-style:normal;font-size:.95cqh;font-weight:800;line-height:1.35;padding:0 .45cqh;border-radius:.6cqh;color:#fff;background:#141a2ecc;border:1px solid #9fb2ff80;text-shadow:0 1px 2px #000a;white-space:nowrap}
+.pl-kws i.mod{background:#145c37dd;border-color:#9ff0bb}
+.pl-flag.ok{background:#145c37;border-color:#9ff0bb;color:#fff}
+.pl-attach.warn{border-color:#f0b35c}
+.pl-opt{display:flex;gap:8px;align-items:baseline;margin:0 0 6px;font-size:13px;cursor:pointer}
+.pl-opt input{accent-color:var(--accent)}
+.pl-play .pl-play-where small{color:var(--muted)}
+.pl-kwd .pl-pay-row{display:flex;justify-content:space-between;align-items:center;padding:4px 0}
