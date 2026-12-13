@@ -28,6 +28,10 @@
 // Assault, Shield, Tank, Backline, Disarm, Ganking, Deflect, Accelerate, Weaponmaster, Quick-Draw, Equip, Ambush, Deploy,
 // Hidden, Temporary. Mots-clés lus par la base (« kw » de partie_etat). Choix de Bastien : coûts optionnels (Accelerate,
 // Weaponmaster) proposés par une case décochée dans la fenêtre « Jouer » ; mots-clés à texte d'effet à l'étape F.
+// Étape E2 (2026-12-13) : Hunt et XP, Vision, Repeat, Flow, Empower (supabase/migration_plateau_motscles2.sql, règles 729-733,
+// 817, 820, 823, 827-829). Choix de Bastien : XP corrigée de ±1 librement (clic sur « XP ») ; Vision et Empower posés sur la
+// chaîne (capacités, pas des cartes : l'adversaire peut répondre) ; Repeat par une case décochée dans la fenêtre « Jouer » ;
+// Flow : « Jouer depuis la défausse (Flow)… » dans le menu d'un sort de sa défausse, banni ensuite.
 // L'état vient de la base (partie_etat, supabase/migration_plateau_jeu.sql) ; chaque action passe par une fonction
 // de la base, et la page se met à jour quand game_sync.seq change (Supabase Realtime).
 (() => {
@@ -69,8 +73,8 @@
   // Étape E1 : mots-clés lus par la base (partie_kw / partie_kwe) ; nombre (Assault 2 → 2) ou coût { e, p } (Accelerate, Equip)
   const K = gc => gc?.kw || {};
   const kwn = (gc, m) => { const v = K(gc)[m]; return typeof v === 'number' ? v : v ? 1 : 0; };
-  const KWLIB = { assault: 'Assault', shield: 'Shield', tank: 'Tank', backline: 'Backline', ganking: 'Ganking', deflect: 'Deflect', disarm: 'Disarm', temporary: 'Temporary', deploy: 'Deploy' };
-  const KWVAL = ['assault', 'shield', 'deflect', 'disarm'];
+  const KWLIB = { hunt: 'Hunt', assault: 'Assault', shield: 'Shield', tank: 'Tank', backline: 'Backline', ganking: 'Ganking', deflect: 'Deflect', disarm: 'Disarm', temporary: 'Temporary', deploy: 'Deploy' };
+  const KWVAL = ['hunt', 'assault', 'shield', 'deflect', 'disarm'];
   const KWGESTE = ['assault', 'shield', 'tank', 'backline', 'ganking', 'deflect'];
   const kindOf = c => ['unit', 'gear', 'spell'].find(t => c?.card_types?.includes(t)) || null;
   const KIND = { unit: 'Unité', gear: 'Équipement', spell: 'Sort' };
@@ -81,6 +85,9 @@
   const resolving = () => eng().resolving ?? null;
   const closed = () => chain().length > 0;
   const nomCarte = gc => gc ? (gc.down && !gc.card ? 'une carte face cachée' : (card(gc.card)?.name_en || '?')) : '?';
+  // Étape E2 : capacités sur la chaîne (Vision, Empower) — lignes de game_cards avec « effet », jamais des cartes
+  const EFFET = { vision: 'Vision', empower: 'Empower' };
+  const nomChaine = gc => gc?.effet ? `${EFFET[gc.effet]} de ${nomCarte(gc)}` : nomCarte(gc);
   // Disarm (étape E1, règle 831) : premier Disarm en attente quand je suis l'attaquant ; cibles = unités adverses du combat
   const disarmFor = () => (isPlayer() && running() && eng().attacker === me() && (eng().disarm || [])[0]) || null;
   const disarmTarget = gc => !!gc && gc.zone === 'champ_bataille' && gc.bf === sdBf() && gc.owner === eng().defender && !gc.down && gc.pw != null;
@@ -88,7 +95,7 @@
   function attente() {
     if (!engine() || !running()) return 'Partie lancée avant le moteur de règles.';
     if (phase() === 'mulligan') return 'Mulligan en cours.';
-    if (resolving()) { const r = byId(resolving()); return `${nomCarte(r)} se résout : ${pseudo(r?.owner)} applique son effet puis clique « Résolu ».`; }
+    if (resolving()) { const r = byId(resolving()); return `${nomChaine(r)} se résout : ${pseudo(r?.owner)} applique son effet puis clique « Résolu ».`; }
     if (step() === 'attribution') return 'Répartition des dégâts du combat en cours.';
     if (closed() || sdBf()) return eng().priority === me() ? null : `C'est à ${pseudo(eng().priority)} ${closed() ? 'de répondre ou de passer (priorité)' : 'de jouer ou de passer (focus de l\'affrontement)'}.`;
     if (!myTurn()) return 'Ce n\'est pas ton tour : tu joues quand tu as la priorité (réponse à un sort) ou le focus (affrontement).';
@@ -190,7 +197,7 @@
     const pret = gc.down && gc.card && K(gc).hidden && (gc.ht ?? 0) < (eng().turn || 0);
     const kwt = kws.length ? ' — ' + kws.map(m => KWLIB[m] + (KWVAL.includes(m) ? ' ' + kwn(gc, m) : '')).join(', ') : '';
     return `<div class="${cls}" data-gc="${gc.id}"${own ? ' draggable="true"' : ''} title="${esc(label)}${gc.exhausted ? ' (épuisée)' : ''}${gc.pw != null ? ` — Puissance ${gc.pw}${gc.damage ? `, ${gc.damage} dégât(s)` : ''}` : ''}${kwt}">
-        <div class="pl-turn">${hidden ? back() : art(c)}${gc.down && gc.card ? `<span class="pl-flag${pret ? ' ok' : ''}">${pret ? 'Cachée · jouable' : 'Cachée'}</span>` : ''}${gc.rev ? `<span class="pl-flag">${gc.owner === me() ? 'Montrée' : 'Révélée'}</span>` : ''}${extra}</div>${chips}
+        <div class="pl-turn">${hidden ? back() : art(c)}${gc.down && gc.card ? `<span class="pl-flag${pret ? ' ok' : ''}">${pret ? 'Cachée · jouable' : 'Cachée'}</span>` : ''}${gc.rev ? `<span class="pl-flag">${gc.owner === me() ? 'Montrée' : 'Révélée'}</span>` : ''}${gc.emp ? '<span class="pl-flag ok emp" title="Empowered (règle 827)">Empowered</span>' : ''}${gc.effet ? `<span class="pl-flag eff">${EFFET[gc.effet]}</span>` : ''}${extra}</div>${chips}
       </div>`;
   }
   // Cartes visées : cibles des sorts de la chaîne et de la carte en cours de jeu
@@ -258,10 +265,12 @@
   const poolTxt = pl => [pl?.pool_energy ? `${pl.pool_energy} énergie` : '', ...Object.entries(pl?.pool_power || {}).filter(([, n]) => n > 0).map(([d, n]) => `${n} ${esc(domName(d))}`)].filter(Boolean).join(' · ');
   // Score : compteur de 0 à 8, tenu par le moteur ; le sien se corrige de ±1 avec « Forcer » (clic)
   function scorePanel(owner, title) {
-    const v = Math.max(0, player(owner).points || 0), own = owner === me() && isPlayer() && running() && engine();
+    const v = Math.max(0, player(owner).points || 0), own = owner === me() && isPlayer() && running() && engine(), xp = player(owner).xp || 0;
     return `<section class="pl-panel pl-score${own ? ' own' : ''}"${own ? ' data-pl="score"' : ''} title="${title} : ${v} point${v > 1 ? 's' : ''} sur 8${own ? ' — clic : corriger (effet de carte joué à la main)' : ''}">
         <span class="pl-score-l">${title}</span><b class="pl-score-n">${v}<small>/8</small></b>
-        <span class="pl-pips">${Array.from({ length: 8 }, (_, i) => `<i class="${i < Math.min(8, v) ? 'on' : ''}"></i>`).join('')}</span></section>`;
+        <span class="pl-pips">${Array.from({ length: 8 }, (_, i) => `<i class="${i < Math.min(8, v) ? 'on' : ''}"></i>`).join('')}</span>
+        ${engine() ? (own ? `<button type="button" class="pl-xp own" data-pl="xp" title="XP : ${xp} (public). Hunt la donne en conquérant ou en tenant ; clic : +1 / −1 pour un effet de carte (gain ou dépense)">XP <b>${xp}</b></button>`
+          : `<span class="pl-xp" title="XP : ${xp} (public)">XP <b>${xp}</b></span>`) : ''}</section>`;
   }
 
   function turnPanel() {
@@ -286,7 +295,7 @@
   function stateLine() {
     const bf = sdBf() && byId(sdBf()), name = bf ? bfLabel(bf) : '';
     let t = '', me2 = false;
-    if (resolving()) { const r = byId(resolving()); t = `${esc(nomCarte(r))} se résout : ${pseudo(r?.owner)} applique l'effet puis « Résolu »`; me2 = r?.owner === me(); }
+    if (resolving()) { const r = byId(resolving()); t = `${esc(nomChaine(r))} se résout : ${pseudo(r?.owner)} applique l'effet puis « Résolu »`; me2 = r?.owner === me(); }
     else if (step() === 'attribution') {
       const a = eng().assign || {}, who = !a[eng().attacker] ? eng().attacker : eng().defender;
       t = `Combat sur ${name} : ${pseudo(who)} répartit ses dégâts`; me2 = who === me();
@@ -312,10 +321,18 @@
     const name = id => { const x = byId(id); return x ? (x.down && !x.card ? 'carte face cachée' : esc(card(x.card)?.name_en || '?')) : '?'; };
     return `<section class="pl-panel pl-chain"${drop} title="Sorts en attente de résolution (le dernier ajouté se résout d'abord)">
         <h4>${ico(I.chaine)}Chaîne${list.length ? ` · ${list.length}` : ''}</h4>
-        ${list.length ? `<div class="pl-chain-list">${list.map((x, i) => `<div class="pl-chain-it${i ? '' : ' top'}${resolving() === x.id ? ' res' : ''}">${cardEl(x)}
-            <div class="pl-chain-txt"><b>${esc(card(x.card)?.name_en || '?')}</b><span>${pseudo(x.owner)}${x.tg?.length ? ` → ${x.tg.map(name).join(', ')}` : ''}</span>
-            ${resolving() === x.id ? (mine(x) ? `<button type="button" class="pill glass" data-pl="resoudre" data-id="${x.id}" title="Les deux joueurs ont passé : applique l'effet à la main, puis clique ici (le sort va dans ta défausse)">Résolu</button>` : '<span class="pl-tag">Se résout</span>') : ''}</div></div>`).join('')}</div>`
+        ${list.length ? `<div class="pl-chain-list">${list.map((x, i) => `<div class="pl-chain-it${i ? '' : ' top'}${resolving() === x.id ? ' res' : ''}${x.effet ? ' eff' : ''}">${cardEl(x)}
+            <div class="pl-chain-txt"><b>${esc(nomChaine(x))}</b><span>${pseudo(x.owner)}${x.tg?.length ? ` → ${x.tg.map(name).join(', ')}` : ''}</span>
+            ${x.rp ? `<span class="pl-tag ok" title="Repeat payé (règle 820) : l'effet s'applique ${x.rp + 1} fois">Repeat · ×${x.rp + 1}</span>` : ''}${x.fl ? '<span class="pl-tag" title="Joué par Flow : banni après sa résolution (règle 829)">Flow · banni ensuite</span>' : ''}
+            ${resolving() === x.id ? (mine(x) ? resBtn(x) : '<span class="pl-tag">Se résout</span>') : ''}</div></div>`).join('')}</div>`
           : `<div class="pl-chain-box">${ico(I.etoile, 'big')}<span>Aucun effet en attente</span><span class="pl-soon">Glisse un sort ici pour le jouer</span></div>`}</section>`;
+  }
+
+  // Bouton « Résolu » de l'élément en résolution : Vision = regarder le dessus du deck d'abord ; Empower = statut donné par la base
+  function resBtn(x) {
+    if (x.effet === 'vision') return `<button type="button" class="pill glass" data-pl="vision" data-id="${x.id}" title="Regarde la carte du dessus de ton deck, recycle-la ou laisse-la (règle 817)">Voir le dessus…</button>`;
+    const t = x.effet === 'empower' ? 'Les deux joueurs ont passé : la carte devient Empowered' : `Les deux joueurs ont passé : applique l'effet à la main${x.rp ? ` (${x.rp + 1} fois : Repeat)` : ''}, puis clique ici (le sort va ${x.fl ? 'au bannissement : Flow' : 'dans ta défausse'})`;
+    return `<button type="button" class="pill glass" data-pl="resoudre" data-id="${x.id}" title="${esc(t)}">Résolu</button>`;
   }
 
   function pile(owner, zone, n, label) {
@@ -487,6 +504,17 @@
   // ---------- Voir le dessus du deck ----------
   function peekEl() {
     const k = P.peek;
+    if (k.vision) {
+      const x = k.list?.[0];
+      return `<div class="pl-modal-bg"><div class="pl-peek" role="dialog" aria-label="Vision">
+        <h3>Vision · ${esc(nomCarte(byId(k.src) || {}))}</h3><p class="col-muted">Carte du dessus de ton deck (l'adversaire ne la voit pas) : laisse-la dessus ou recycle-la sous ton deck (règle 817).</p>
+        ${x ? `<div class="pl-peek-list"><div class="pl-peek-item${x.bas ? ' bas' : ''}"><div class="pl-card" data-peek="${x.id}">${art(card(x.card))}</div>
+            <div class="pl-peek-act"><b>${esc(card(x.card)?.name_en || '?')}</b><div class="jr-actions">
+              <button type="button" class="pill glass${x.bas ? '' : ' on'}" data-pl="visside" data-v="0">Laisser dessus</button>
+              <button type="button" class="pill glass${x.bas ? ' on' : ''}" data-pl="visside" data-v="1">Recycler (dessous)</button></div></div></div></div>`
+          : '<p class="col-muted">Ton deck est vide.</p>'}
+        <div class="jr-actions"><button type="button" class="primary" data-pl="peekok">Valider (Vision résolue)</button><button type="button" class="pill glass" data-pl="peekno">Plus tard</button></div></div></div>`;
+    }
     if (!k.list) return `<div class="pl-modal-bg"><div class="pl-peek" role="dialog">
         <h3>Voir le dessus du deck</h3><label class="pl-n">Nombre de cartes <input type="number" id="plPeekN" min="1" max="10" value="${k.n || 3}"></label>
         <div class="jr-actions"><button type="button" class="primary" data-pl="peekgo">Regarder</button><button type="button" class="pill glass" data-pl="peekno">Annuler</button></div></div></div>`;
@@ -508,7 +536,16 @@
     const mod = gc.pw != null && isPlayer() && running() && engine()
       ? [['Puissance +1 (ce tour)', 'mod:puissance:1'], ['Puissance −1 (ce tour)', 'mod:puissance:-1'], ['Dégâts +1', 'mod:degats:1'], ...(gc.damage ? [['Dégâts −1', 'mod:degats:-1']] : []),
          ...(['base', 'champ_bataille'].includes(gc.zone) ? [['Mots-clés (ce tour)…', 'kwd']] : [])] : [];
-    if (!own) return [...it, ...mod];
+    // Étape E2 : statut Empowered donné ou retiré à la main (effets de cartes, ex. Lacerate), toute carte en jeu
+    const emp = isPlayer() && running() && engine() && !gc.effet && ['base', 'champ_bataille', 'legende'].includes(gc.zone) && !gc.down && (K(gc).empower || gc.emp)
+      ? [[gc.emp ? 'Retirer « Empowered » (geste)' : 'Rendre Empowered (geste)', 'emp']] : [];
+    if (!own) return [...it, ...mod, ...emp];
+    if (gc.effet) {
+      if (gc.zone === 'chaine') it.push([gc.effet === 'vision' ? 'Résoudre : voir le dessus du deck…' : 'Résolu (devient Empowered)', gc.effet === 'vision' ? 'vision' : 'resolve'], ['Retirer de la chaîne (sans effet)', 'to:defausse']);
+      return it;
+    }
+    if (engine() && running() && ['base', 'champ_bataille', 'legende'].includes(gc.zone) && !gc.down && K(gc).empower) it.push(['Empower (payer, sur la chaîne)…', 'empower']);
+    it.push(...emp);
     if (gc.pw != null && engine() && ['base', 'champ_bataille'].includes(gc.zone)) {
       const n = P.sel.has(gc.id) && P.sel.size > 1 ? ` (${P.sel.size} unités)` : '';
       if (gc.zone === 'base') bfs.forEach(bf => it.push([`Déplacer vers ${bfLabel(bf)}${n}`, 'bouger:champ_bataille:' + bf.id]));
@@ -529,10 +566,11 @@
       return it;
     }
     if (z === 'chaine') {
-      it.push(['Résolu (effet appliqué, vers la défausse)', 'resolve'], ['Vers la main', 'to:main'], ['Défausser', 'to:defausse'], ['Bannir', 'to:bannissement']);
+      it.push([`Résolu (effet appliqué${gc.rp ? ` ${gc.rp + 1} fois` : ''}, ${gc.fl ? 'banni : Flow' : 'vers la défausse'})`, 'resolve'], ['Vers la main', 'to:main'], ['Défausser', 'to:defausse'], ['Bannir', 'to:bannissement']);
       return it;
     }
     const k = kindOf(c), hand = z === 'main' || z === 'champion';
+    if (engine() && z === 'defausse' && k === 'spell' && K(gc).flow) it.push(['Jouer depuis la défausse (Flow)…', 'play:chaine']);
     if (hand && k === 'spell') it.push(['Jouer (sur la chaîne)…', 'play:chaine']);
     if (hand && (k === 'unit' || (k === 'gear' && !K(gc).deploy))) it.push([K(gc).quickdraw ? 'Jouer et attacher (Quick-Draw)…' : 'Jouer en base…', 'play:base']);
     if (hand && (k === 'unit' || K(gc).deploy)) bfs.forEach(bf => it.push([`Jouer sur ${bfLabel(bf)}…`, 'play:champ_bataille:' + bf.id]));
@@ -556,10 +594,11 @@
     return it;
   }
   function pileItems(zone) {
-    if (zone === 'deck') return [['Piocher (effet de carte)', 'piocher'], ['Voir le dessus du deck…', 'voir']];
+    if (zone === 'deck') return [['Piocher (effet de carte)', 'piocher'], ['Voir le dessus / Prédire (Predict)…', 'voir']];
     if (zone === 'deck_runes') return [['Canaliser une rune (effet de carte)', 'canaliser']];
     if (zone === 'outils') return [['Piocher (effet de carte)', 'piocher'], ['Canaliser une rune (effet de carte)', 'canaliser'], ['Redresser tout', 'redresser'], ['Voir le dessus du deck…', 'voir']];
     if (zone === 'score') return [['+1 point…', 'pts:1'], ['−1 point…', 'pts:-1']];
+    if (zone === 'xp') return [['+1 XP (effet de carte)', 'xp:1'], ['−1 XP (dépense, effet de carte)', 'xp:-1']];
     if (zone === 'reglages') return [
       [document.fullscreenElement ? 'Quitter le plein écran du navigateur' : 'Plein écran du navigateur', 'pleinecran'],
       ...(isPlayer() && running() ? [[P.abandon ? 'Confirmer l\'abandon' : 'Abandonner la partie', 'abandon']] : []),
@@ -591,6 +630,9 @@
     else if (k === 'cacher') openPlay(gc, 'champ_bataille', +v, 'cacher');
     else if (k === 'playdown') openPlay(gc, 'champ_bataille', gc.bf);
     else if (k === 'equip') { P.equip = gc.id; P.attach = null; render(); }
+    else if (k === 'empower') openPlay(gc, gc.zone, gc.bf, 'empower');
+    else if (k === 'vision') await vision(gc);
+    else if (k === 'emp') await act('partie_empowered', { p_card: gc.id, p_on: !gc.emp }, () => { gc.emp = !gc.emp; });
     else if (k === 'kwd') { P.kwd = gc.id; render(); }
     else if (k === 'resolve') await resolve(gc);
     else if (k === 'exhaust') await exhaust(gc);
@@ -627,6 +669,9 @@
       const why = refus('partie_voir_dessus');
       const open = () => { P.peek = { n: 3 }; render(); setTimeout(() => P.host.querySelector('#plPeekN')?.select(), 0); };
       if (why) { P.force = { why, run: open }; render(); } else open();
+    } else if (a.startsWith('xp:')) {
+      const d = +a.slice(3);
+      await act('partie_xp', { p_delta: d }, () => { const p = player(me()); p.xp = Math.max(0, (p.xp || 0) + d); });
     } else if (a.startsWith('pts:')) {
       const d = +a.slice(4);
       P.force = { why: 'Le score est tenu par le moteur (tenue, conquête, Burn Out). Corriger seulement pour un effet de carte joué à la main.',
@@ -661,11 +706,15 @@
     return need;
   };
   const downPlay = gc => gc?.zone === 'champ_bataille' && gc.down;
+  const flowPlay = gc => gc?.zone === 'defausse';
   function needOf(pl) {
     const gc = byId(pl.id), c = card(gc?.card), need = { e: 0, choix: { doms: powDoms(c), n: 0 }, dom: {}, any: 0, defl: 0 };
     if (pl.mode === 'cacher') { need.any = 1; return need; }
     if (pl.mode === 'equiper') return addCost(need, K(gc).equip);
-    if (!downPlay(gc)) { need.e = Math.max(0, c?.energy || 0); need.choix.n = Math.max(0, c?.power || 0); }
+    if (pl.mode === 'empower') return addCost(need, K(gc).empower);
+    if (flowPlay(gc)) addCost(need, K(gc).flow);                       // Flow : coût de Flow à la place du coût de la carte (829.1.c)
+    else if (!downPlay(gc)) { need.e = Math.max(0, c?.energy || 0); need.choix.n = Math.max(0, c?.power || 0); }
+    for (const i of pl.opts.repeat || []) addCost(need, K(gc).repeat?.[i]);
     if (pl.opts.accel) addCost(need, K(gc).accelerate);
     if (pl.opts.arme) addCost(need, K(byId(pl.opts.arme)).equip, true);
     need.defl = pl.tg.map(byId).filter(x => x && x.owner !== me()).reduce((a, x) => a + kwn(x, 'deflect'), 0);
@@ -738,7 +787,7 @@
   // mode : 'jouer' (main, zone du Champion ou face cachée), 'cacher' (Hidden), 'equiper' (Equip ; o.hote = unité choisie)
   function openPlay(gc, zone, bf, mode = 'jouer', o = {}) {
     const c = card(gc.card), k = kindOf(c);
-    if (!k) { window.RIFT.toast('Seuls les unités, équipements et sorts se jouent.'); return; }
+    if (!k && mode !== 'empower') { window.RIFT.toast('Seuls les unités, équipements et sorts se jouent.'); return; }
     closeMenu(); P.viewer = null; P.log = null; P.attach = null; P.equip = null; P.kwd = null;
     if (mode === 'jouer') {
       if (downPlay(gc)) { zone = k === 'spell' ? 'chaine' : 'champ_bataille'; bf = k === 'spell' ? null : gc.bf; }
@@ -746,7 +795,7 @@
       else if (k === 'gear' && K(gc).deploy) { zone = 'champ_bataille'; bf = bf ?? battlefields()[0]?.id ?? null; }
       else if (k === 'gear' || !['base', 'champ_bataille'].includes(zone)) { zone = zone === 'champ_bataille' && k === 'unit' ? zone : 'base'; bf = zone === 'base' ? null : bf; }
     } else if (mode === 'cacher') { zone = 'champ_bataille'; bf = bf ?? battlefields().find(b => b.ctrl === me())?.id ?? null; }
-    const opts = { accel: false, arme: null, hote: o.hote ?? (mode === 'jouer' && k === 'gear' && K(gc).quickdraw && !downPlay(gc) ? myUnits()[0]?.id ?? null : null) };
+    const opts = { accel: false, arme: null, repeat: [], hote: o.hote ?? (mode === 'jouer' && k === 'gear' && K(gc).quickdraw && !downPlay(gc) ? myUnits()[0]?.id ?? null : null) };
     P.play = { id: gc.id, mode, zone, bf: bf ?? null, tg: [], opts };
     Object.assign(P.play, propose(needOf(P.play)));
     render();
@@ -757,6 +806,18 @@
     if (!engine()) return 'Partie lancée avant le moteur de règles.';
     if (phase() === 'mulligan') return 'Mulligan en cours.';
     const w = attente(); if (w) return w;
+    if (pl.mode === 'empower') {
+      if (closed() || sdBf()) return 'Une capacité activée se joue pendant son tour, hors chaîne et hors affrontement (règles 310.1.a, 338.1.a).';
+      if (gc.emp && kw.empower?.once !== false) return 'Cette carte est déjà Empowered (« Use only if not Empowered », règle 827.1.c).';
+      if (kw.empower?.alt) return 'Coût d\'Empower spécial (voir le texte de la carte) : règle-le à la main, puis « Forcer ».';
+      if (kw.empower?.x && gc.exhausted) return 'Le coût d\'Empower épuise la carte : elle doit être prête (règle 415.4).';
+      return b.manque.length ? `Ressources insuffisantes : il manque ${b.manque.join(' et ')}.` : null;
+    }
+    if (flowPlay(gc)) {
+      if (k !== 'spell' || !kw.flow) return 'Seul un sort [Flow] se joue depuis la défausse (règle 829).';
+      if (kw.flow.alt) return 'Coût de Flow spécial (voir le texte de la carte) : règle-le à la main, puis « Forcer ».';
+    }
+    if ((pl.opts.repeat || []).some(i => kw.repeat?.[i]?.alt)) return 'Coût de Repeat spécial (voir le texte de la carte) : règle-le à la main, puis « Forcer ».';
     if (pl.mode === 'cacher' || pl.mode === 'equiper') {
       if (closed() || sdBf()) return pl.mode === 'cacher' ? 'On cache une carte pendant son tour, hors chaîne et hors affrontement (règle 811.1).' : 'Equip se fait pendant son tour, hors chaîne et hors affrontement.';
       if (pl.mode === 'cacher') {
@@ -808,7 +869,13 @@
       if (ok) window.RIFT.toast(`${c?.name_en || 'Équipement'} attaché.`);
       return;
     }
-    const opts = { ...(pl.opts.accel ? { accelerate: true } : {}), ...(pl.opts.arme ? { arme: pl.opts.arme } : {}), ...(pl.opts.hote ? { hote: pl.opts.hote } : {}) };
+    if (pl.mode === 'empower') {
+      const ok = await act('partie_empower', { p_card: gc.id, p_epuiser: ep, p_recycler: re, p_force: !!forced },
+        () => { runesLocal(); if (K(gc).empower?.x) gc.exhausted = true; }, true);
+      if (ok) window.RIFT.toast('Empower sur la chaîne : quand les deux joueurs auront passé, la carte deviendra Empowered (« Résolu »).');
+      return;
+    }
+    const opts = { ...(pl.opts.repeat?.length ? { repeat: pl.opts.repeat } : {}), ...(pl.opts.accel ? { accelerate: true } : {}), ...(pl.opts.arme ? { arme: pl.opts.arme } : {}), ...(pl.opts.hote ? { hote: pl.opts.hote } : {}) };
     const ok = await act('partie_jouer', { p_card: gc.id, p_zone: pl.zone, p_bf: pl.zone === 'champ_bataille' ? pl.bf : null,
       p_epuiser: ep, p_recycler: re, p_cibles: pl.tg, p_force: !!forced, p_opts: opts }, () => {
       runesLocal();
@@ -827,12 +894,29 @@
     render();
   }
   async function resolve(gc) {
-    const go = f => act('partie_resoudre', { p_card: gc.id, p_force: f }, () => { Object.assign(gc, { zone: 'defausse', tg: null, pos: 1e9 }); }, true);
+    const go = f => act('partie_resoudre', { p_card: gc.id, p_force: f }, () => {
+      if (gc.effet) { P.st.cards = P.st.cards.filter(x => x.id !== gc.id); const s0 = byId(gc.src); if (gc.effet === 'empower' && s0) s0.emp = true; }
+      else Object.assign(gc, { zone: gc.fl ? 'bannissement' : 'defausse', tg: null, pos: 1e9 });
+    }, true);
     const r = resolving();
-    const why = r && r !== gc.id ? `${nomCarte(byId(r))} se résout d'abord.`
+    const why = r && r !== gc.id ? `${nomChaine(byId(r))} se résout d'abord.`
       : !r ? 'Un sort se résout quand les deux joueurs ont passé la priorité (bouton « Passer », règles 338-340).' : null;
     if (why) { P.force = { why, run: () => go(true) }; render(); return; }
     return go(false);
+  }
+
+  // Vision (étape E2) : à sa résolution, son auteur regarde le dessus de son deck (recycler ou laisser), puis elle se résout
+  async function vision(gc) {
+    const open = async () => {
+      const { data, error } = await sb.rpc('partie_voir_dessus', { p_game: P.g.id, p_n: 1 });
+      if (error) { window.RIFT.toast(error.message); return; }
+      P.peek = { vision: gc.id, src: gc.src, forced: resolving() !== gc.id, list: (data || []).map(x => ({ ...x, bas: false })) }; render();
+    };
+    const r = resolving();
+    const why = r && r !== gc.id ? `${nomChaine(byId(r))} se résout d'abord.`
+      : !r ? 'Une Vision se résout quand les deux joueurs ont passé la priorité (bouton « Passer », règles 338-340).' : null;
+    if (why) { P.force = { why, run: open }; render(); return; }
+    return open();
   }
 
   // ---------- Déplacement standard (étape D, règle 144) ----------
@@ -927,6 +1011,8 @@
     let whereH = 'Où', where;
     if (pl.mode === 'cacher') where = battlefields().map(bf => btn(pl.bf === bf.id, `data-pl="playzone" data-z="champ_bataille" data-bf="${bf.id}"`, bfLabel(bf) + (bf.ctrl === me() ? '' : ' (non contrôlé)'))).join('');
     else if (pl.mode === 'equiper') { whereH = 'Unité à équiper'; where = myUnits().filter(x => x.id !== gc.att).map(x => btn(pl.opts.hote === x.id, `data-pl="playopt" data-o="hote" data-v="${x.id}"`, unitName(x))).join('') || '<span class="col-muted">Aucune unité en jeu.</span>'; }
+    else if (pl.mode === 'empower') { whereH = 'Carte'; where = btn(true, '', esc(nomCarte(gc)) + ` <small>(${gc.zone === 'legende' ? 'Légende' : gc.zone === 'base' ? 'base' : bfLabel(byId(gc.bf) || {})})</small>`, true); }
+    else if (flowPlay(gc)) where = btn(true, '', 'Chaîne (depuis ta défausse)', true);
     else if (down) where = btn(true, '', k === 'spell' ? `Chaîne (depuis ${bfLabel(byId(gc.bf) || {})})` : bfLabel(byId(gc.bf) || {}) + ' (face cachée)', true);
     else if (k === 'spell') where = btn(true, '', 'Chaîne', true);
     else if (k === 'gear' && kw.quickdraw) { whereH = 'Attacher à (Quick-Draw)'; where = myUnits().map(x => btn(pl.opts.hote === x.id, `data-pl="playopt" data-o="hote" data-v="${x.id}"`, unitName(x))).join('') || btn(true, '', 'Ta base (aucune unité)', true); }
@@ -945,6 +1031,12 @@
       opt.push(`<label class="pl-opt"><input type="checkbox" data-pl="playopt" data-o="arme"${pl.opts.arme ? ' checked' : ''}${arms.length ? '' : ' disabled'}> <b>Weaponmaster</b> : attacher un de tes équipements (coût d'Equip moins 1 puissance toute couleur)${arms.length ? '' : ' — aucun équipement avec [Equip] en jeu'}</label>`
         + (pl.opts.arme ? `<div class="pl-play-where">${arms.map(x => btn(pl.opts.arme === x.id, `data-pl="playopt" data-o="arme" data-v="${x.id}"`, esc(nomCarte(x)) + ` <small>(${esc(coutTxt(addCost({ e: 0, choix: { doms: [], n: 0 }, dom: {}, any: 0 }, K(x).equip, true)))})</small>`)).join('')}</div>` : ''));
     }
+    if (pl.mode === 'jouer' && k === 'spell' && Array.isArray(kw.repeat))
+      kw.repeat.forEach((r, i) => opt.push(`<label class="pl-opt"><input type="checkbox" data-pl="playopt" data-o="repeat" data-v="${i}"${pl.opts.repeat.includes(i) ? ' checked' : ''}> <b>Repeat</b> : payer ${r.alt ? 'le coût indiqué sur la carte' : esc(coutTxt(addCost({ e: 0, choix: { doms: [], n: 0 }, dom: {}, any: 0 }, r)))} de plus pour appliquer l'effet une fois de plus${r.alt ? ' — coût spécial, réglé à la main avec « Forcer »' : ''}</label>`));
+    if (pl.mode === 'empower') {
+      if (kw.empower?.x) opt.push('<p class="col-muted">Le coût d\'Empower épuise aussi la carte.</p>');
+      if (kw.empower?.alt) opt.push('<p class="col-muted">Coût d\'Empower spécial (voir le texte de la carte) : seule la partie en énergie et en puissance est proposée ; le reste se règle à la main avec « Forcer ».</p>');
+    }
     if (pl.mode === 'equiper' && kw.equip?.alt) opt.push('<p class="col-muted">Coût d\'Equip spécial (voir le texte de la carte) : seule la partie en énergie et en puissance est proposée ; le reste se règle à la main avec « Forcer ».</p>');
     const doms = Object.keys(by).sort();
     const step = (key, d, max, n) => `<span class="pl-step"><button type="button" data-pl="pay" data-k="${key}" data-d="${d}" data-s="-1" data-max="${max}"${n ? '' : ' disabled'}>−</button><b>${n}</b><button type="button" data-pl="pay" data-k="${key}" data-d="${d}" data-s="1" data-max="${max}"${n < max ? '' : ' disabled'}>+</button></span>`;
@@ -956,13 +1048,15 @@
     const tname = id => { const x = byId(id); return x ? (x.down && !x.card ? 'Carte face cachée' : esc(card(x.card)?.name_en || '?')) + (x.owner !== me() ? ` <small>(${pseudo(x.owner)})</small>` : '') + (x.owner !== me() && kwn(x, 'deflect') ? ` <small>· Deflect ${kwn(x, 'deflect')}</small>` : '') : '?'; };
     const pool = poolTxt(player(me()));
     const powN = need.choix.n + need.any + Object.values(need.dom).reduce((a, n) => a + n, 0);
-    const title = pl.mode === 'cacher' ? 'Cacher' : pl.mode === 'equiper' ? 'Équiper' : down ? 'Jouer depuis face cachée' : 'Jouer';
-    const tags = [kw.reaction ? '[Reaction]' : kw.action ? '[Action]' : '', kw.quickdraw ? '[Quick-Draw]' : '', kw.hidden ? '[Hidden]' : '', kw.ambush ? '[Ambush]' : '', kw.deploy ? '[Deploy]' : ''].filter(Boolean).join(' ');
+    const title = pl.mode === 'cacher' ? 'Cacher' : pl.mode === 'equiper' ? 'Équiper' : pl.mode === 'empower' ? 'Empower' : flowPlay(gc) ? 'Jouer par Flow' : down ? 'Jouer depuis face cachée' : 'Jouer';
+    const tags = [kw.reaction ? '[Reaction]' : kw.action ? '[Action]' : '', kw.vision ? '[Vision]' : '', kw.quickdraw ? '[Quick-Draw]' : '', kw.hidden ? '[Hidden]' : '', kw.ambush ? '[Ambush]' : '', kw.deploy ? '[Deploy]' : ''].filter(Boolean).join(' ');
     const note = pl.mode === 'cacher' ? 'Face cachée sur un champ que tu contrôles ; jouable sans son coût, en réaction, à partir du tour suivant.'
-      : down ? 'Sans son coût (règle 811.1) ; ses cibles sont sur ce champ.' : '';
+      : down ? 'Sans son coût (règle 811.1) ; ses cibles sont sur ce champ.'
+      : pl.mode === 'empower' ? 'Capacité posée sur la chaîne (l\'adversaire peut répondre) ; la carte devient Empowered à sa résolution.'
+      : flowPlay(gc) ? 'Coût de Flow à la place du coût de la carte ; banni après sa résolution (règle 829).' : '';
     return `<div class="pl-play" role="dialog" aria-label="${title} ${esc(c.name_en)}">
         <div class="pl-play-head"><div class="pl-card">${art(c)}</div>
-          <div><b>${title} · ${esc(c.name_en)}</b><span class="col-muted">${KIND[k]}${tags ? ' · ' + tags : ''}</span>
+          <div><b>${title} · ${esc(c.name_en)}</b><span class="col-muted">${KIND[k] || 'Légende'}${tags ? ' · ' + tags : ''}</span>
           <span class="pl-play-cost">Coût : ${chip(need.e, 'colorless')}${powN ? chip(powN, need.choix.doms[0] || Object.keys(need.dom)[0] || 'colorless', true) : ''} <small>${esc(coutTxt(need))}</small></span>
           ${note ? `<span class="col-muted">${note}</span>` : ''}</div></div>
         <div class="pl-play-sec"><h5>${whereH}</h5><div class="pl-play-where">${where}</div></div>
@@ -1017,7 +1111,7 @@
   function allowed(t, gc) {
     if (!t) return false;
     if (t.host) return true;
-    if (t.zone === 'chaine') return ['main', 'champion'].includes(gc.zone) && kindOf(card(gc.card)) === 'spell';
+    if (t.zone === 'chaine') return (['main', 'champion'].includes(gc.zone) || (gc.zone === 'defausse' && K(gc).flow)) && kindOf(card(gc.card)) === 'spell';
     const rune = is(gc, 'rune');
     if (rune) return ['runes', 'deck_runes', 'defausse', 'bannissement'].includes(t.zone);
     if (['runes', 'deck_runes'].includes(t.zone)) return false;
@@ -1035,6 +1129,7 @@
     // Depuis la main ou la zone du Champion vers le plateau : jouer la carte (paiement), sauf face cachée (geste)
     if (engine() && ['main', 'champion'].includes(gc.zone) && ['base', 'champ_bataille', 'chaine'].includes(t.zone) && kindOf(card(gc.card)))
       return openPlay(gc, t.zone, t.bf);
+    if (engine() && gc.zone === 'defausse' && t.zone === 'chaine' && K(gc).flow) return openPlay(gc, 'chaine', null);
     // Unité en jeu vers sa base ou un champ de bataille : déplacement standard (étape D) ; face cachée : geste
     if (engine() && gc.pw != null && ['base', 'champ_bataille'].includes(gc.zone) && ['base', 'champ_bataille'].includes(t.zone))
       return bouger(gc, t.zone, t.bf);
@@ -1141,6 +1236,7 @@
       if (o === 'accel') pl.opts.accel = !pl.opts.accel;
       else if (o === 'arme') pl.opts.arme = t.dataset.v ? +t.dataset.v : pl.opts.arme ? null : cards().find(x => mine(x) && ['base', 'champ_bataille'].includes(x.zone) && !x.down && K(x).equip)?.id ?? null;
       else if (o === 'hote') pl.opts.hote = +t.dataset.v;
+      else if (o === 'repeat') { const i = +t.dataset.v; pl.opts.repeat = pl.opts.repeat.includes(i) ? pl.opts.repeat.filter(x => x !== i) : [...pl.opts.repeat, i].sort(); }
       if (gc) Object.assign(pl, propose(needOf(pl)));
       render(); return;
     }
@@ -1156,6 +1252,9 @@
     if (a === 'asgstep') { const id = t.dataset.id, r = P.asg.rep; r[id] = Math.max(0, (r[id] || 0) + +t.dataset.s); if (!r[id]) delete r[id]; render(); return; }
     if (a === 'asggo') return asgGo(false);
     if (a === 'score') { const r = t.getBoundingClientRect(); return openMenu(r.left, r.top - 90, { pile: 'score' }); }
+    if (a === 'xp') { const r = t.getBoundingClientRect(); return openMenu(r.left, r.top - 90, { pile: 'xp' }); }
+    if (a === 'vision') { const gc = byId(+t.dataset.id); if (gc) await vision(gc); return; }
+    if (a === 'visside') { if (k?.list?.[0]) k.list[0].bas = t.dataset.v === '1'; render(); return; }
     if (a === 'journal' || a === 'histo') { P.log = P.log === a ? null : a; P.viewer = null; render(); return scrollLog(); }
     if (a === 'closelog') { P.log = null; render(); return; }
     if (a === 'noforce') { P.force = null; render(); return; }
@@ -1198,7 +1297,11 @@
       const i = +t.dataset.i, j = a === 'peekup' ? i - 1 : i + 1;
       [k.list[i], k.list[j]] = [k.list[j], k.list[i]]; render();
     } else if (a === 'peekside') { k.list[+t.dataset.i].bas = !k.list[+t.dataset.i].bas; render(); }
-    else if (a === 'peekok') {
+    else if (a === 'peekok' && k.vision) {
+      const rec = !!k.list?.[0]?.bas, id = k.vision; P.peek = null;
+      const ok = await act('partie_vision', { p_effet: id, p_recycler: rec, p_force: !!k.forced }, () => { P.st.cards = P.st.cards.filter(x => x.id !== id); }, true);
+      if (ok) window.RIFT.toast(rec ? 'Vision : carte du dessus recyclée.' : 'Vision : carte laissée sur le dessus.');
+    } else if (a === 'peekok') {
       const dessus = k.list.filter(x => !x.bas).map(x => x.id), dessous = k.list.filter(x => x.bas).map(x => x.id);
       P.peek = null;
       const ok = await act('partie_ranger_dessus', { p_dessus: dessus, p_dessous: dessous });

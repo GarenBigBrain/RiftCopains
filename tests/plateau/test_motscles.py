@@ -19,7 +19,7 @@ cases = [
     ('<p>[Equip] :rb_energy_1::rb_rune_calm: (:rb_energy_1::rb_rune_calm:: Attach this to a unit you control.)</p>', {'equip': {'e': 1, 'p': {'calm': 1}}}),
     ('<p>[Equip] :rb_energy_3::rb_rune_rainbow:. This ability\'s Energy cost is reduced by the Might of the unit you choose. (Pay the cost.)</p>', {'equip': {'e': 3, 'p': {'any': 1}, 'alt': True}}),
     ('<p>[Assault] (+1 :rb_might: while I\'m an attacker.)<br />[Deathknell][&gt;] Channel 1 rune exhausted. (When I die, get the effect.)</p>', {'assault': 1}),
-    ('<p>[Empower] :rb_energy_3: (:rb_energy_3:: Empower me.)<br />[Empowered][&gt;] I have +2 :rb_might: and [Ganking]. (I can move.)</p>', {}),
+    ('<p>[Empower] :rb_energy_3: (:rb_energy_3:: Empower me.)<br />[Empowered][&gt;] I have +2 :rb_might: and [Ganking]. (I can move.)</p>', {'empower': {'e': 3, 'p': {}, 'once': False}}),   # étape E2
     ('<p>Your Mechs have [Deflect] and [Ganking]. (Opponents must pay.)</p>', {}),
     ('<p>[Reaction] Kill this, :rb_exhaust:: [Add] :rb_rune_rainbow:. (Abilities that add resources can\'t be reacted to.)</p>', {}),
     ('<p>[Quick-Draw] (This has [Reaction]. When you play it, attach it to a unit you control.)<br />[Equip] :rb_rune_fury: (:rb_rune_fury:: Attach this to a unit you control.)</p>',
@@ -28,7 +28,7 @@ cases = [
     ('<p>[Disarm 2] (When I attack, give an enemy unit here -2 :rb_might: this turn.)</p>', {'disarm': 2}),
     ('<p>[Deflect 2] (Opponents must pay :rb_rune_rainbow::rb_rune_rainbow: to choose me.)<br />[Tank] (I must be assigned combat damage first.)</p>', {'deflect': 2, 'tank': 1}),
     ('<p>[Temporary] (If this is unattached, kill it at the start of its controller\'s Beginning Phase, before scoring.)</p>', {'temporary': 1}),
-    ('<p>[Repeat] :rb_energy_1: (You may pay the additional cost to repeat this spell\'s effect.)</p>', {}),
+    ('<p>[Repeat] :rb_energy_1: (You may pay the additional cost to repeat this spell\'s effect.)</p>', {'repeat': [{'e': 1, 'p': {}}]}),   # étape E2
     ('<p>[Reaction][&gt;] :rb_exhaust:: [Add] :rb_energy_1:. (Abilities that add resources can\'t be reacted to.)</p>', {}),
     ('<p>[Legion] — When you play me, ready me. (Get the effect.)</p>', {}),
 ]

@@ -909,3 +909,12 @@ body.pl-on #nav,body.pl-on #mobileHead{display:none!important}
 .pl-opt input{accent-color:var(--accent)}
 .pl-play .pl-play-where small{color:var(--muted)}
 .pl-kwd .pl-pay-row{display:flex;justify-content:space-between;align-items:center;padding:4px 0}
+/* Plateau, étape E2 : XP, capacités sur la chaîne (Vision, Empower), Empowered, Repeat, Flow */
+.pl-xp{justify-self:start;font:inherit;font-size:1.2cqh;font-weight:600;color:#c9f3ff;padding:.15cqh .8cqh;border-radius:1cqh;border:1px solid #6fd3ff70;background:#2a5d7a40}
+.pl-xp b{font-size:1.45cqh;color:#fff;margin-left:.3cqh}
+.pl-xp.own{cursor:pointer}
+.pl-xp.own:hover{border-color:#9fe4ff;box-shadow:0 0 1cqh #6fd3ff70}
+.pl-flag.emp,.pl-flag.eff{bottom:auto;top:.4cqh}
+.pl-flag.eff{background:#2a4a7a;border-color:#9fc4ff;color:#fff}
+.pl-chain-it.eff{border-style:dashed}
+.pl-tag.ok{margin-right:.4cqh}
