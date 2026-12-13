@@ -839,3 +839,39 @@ body.pl-on #nav,body.pl-on #mobileHead{display:none!important}
 .pl-log-list li.geste{color:var(--muted)}
 .pl-log-list li.forced{background:#c64e5f26;color:#ffb3bd}
 .pl-log-list li.pl-log-t{display:block;font-weight:700;font-size:12px;color:#ffe6a8;padding:8px 6px 2px;border-bottom:1px solid var(--line);border-radius:0}
+/* Plateau en ligne, étape C (2026-12-13) : jouer une carte — paiement, réserve, cibles, chaîne */
+.pl-card.tgt .art,.pl-card.tgt .pl-back{box-shadow:0 0 0 2px #ffb347,0 0 1.6cqh #ffb347}
+.pl-pool{margin-top:.6cqh;font-size:1.2cqh;text-align:center;color:#ffe6a8}
+.pl-chain-list{flex:1;min-height:0;overflow:auto;display:grid;gap:.7cqh;align-content:start;--cw:4.6cqh}
+.pl-chain-it{display:grid;grid-template-columns:auto 1fr;gap:.8cqh;align-items:center;padding:.5cqh;border-radius:1cqh;border:1px solid rgba(190,170,255,.25)}
+.pl-chain-it.top{border-color:#ffb347;box-shadow:0 0 1cqh #ffb34750}
+.pl-chain-txt{display:grid;gap:.3cqh;font-size:1.15cqh;min-width:0;color:var(--muted)}
+.pl-chain-txt b{font-size:1.35cqh;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pl-chain-txt .pill{font-size:1.2cqh;padding:.3cqh 1cqh;justify-self:start}
+.pl-play{position:fixed;z-index:56;left:18px;top:18px;width:min(410px,calc(100% - 36px));max-height:calc(100vh - 36px);overflow:auto;padding:14px;border-radius:18px;display:grid;gap:10px;background:var(--widget);border:1px solid var(--line);box-shadow:0 12px 40px #000a;--cw:64px;font-size:13px;line-height:1.35}
+.pl-play .pl-ico{width:16px;height:16px}
+.pl-play-head{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center}
+.pl-play-head>div:last-child{display:grid;gap:4px}
+.pl-play-head b{font-size:15px}
+.pl-play .pl-cost.inl{position:static;display:inline-grid;width:22px;height:22px;font-size:12px;vertical-align:middle;margin-right:4px;border-width:1px}
+.pl-play .pl-cost.pw.inl{width:19px;height:19px;font-size:11px;border-radius:5px}
+.pl-play-sec h5{margin:0 0 6px;font-size:13px;display:flex;justify-content:space-between;align-items:baseline}
+.pl-play-sec p{margin:0 0 6px}
+.pl-play-where{display:flex;flex-wrap:wrap;gap:6px}
+.pl-play-where .pill.on{outline:2px solid var(--accent);outline-offset:1px}
+.pl-pay-row{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;padding:3px 0}
+.pl-pay-d{display:flex;gap:6px;align-items:center;font-weight:600;color:color-mix(in srgb,var(--d) 75%,white)}
+.pl-pay-row small{color:var(--muted)}
+.pl-step{display:inline-flex;align-items:center;gap:5px;margin:0 3px}
+.pl-step button{width:22px;height:22px;border-radius:50%;border:1px solid var(--line);background:var(--hover);color:var(--text);cursor:pointer;line-height:1;padding:0}
+.pl-step button:disabled{opacity:.35;cursor:default}
+.pl-step b{min-width:12px;text-align:center}
+.pl-play-sum{margin:4px 0 0;font-weight:600}
+.pl-play-sum.ok{color:#81d4a0}
+.pl-play-sum.ko{color:#ff9aa8}
+.pl-play-why{margin:0;padding:8px 10px;border-radius:10px;background:#c64e5f25;color:#ffb3bd}
+.pl-play-tg{display:flex;flex-wrap:wrap;gap:5px}
+.pl-tgchip{display:inline-flex;gap:5px;align-items:center;padding:3px 4px 3px 9px;border-radius:12px;border:1px solid #ffb347}
+.pl-tgchip button{background:none;border:0;color:var(--text);cursor:pointer;font-size:14px;line-height:1}
+.pl-board [data-drop="chaine"].over{outline:2px solid #ffb347}
+.pl-pay-row>span{white-space:nowrap}
